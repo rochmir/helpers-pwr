@@ -38,6 +38,7 @@ class BoothPatch(BaseModel):
     building: str | None = Field(None, max_length=40)
     date_from: str | None = Field(None, max_length=10)  # pusty napis czyści datę
     date_to: str | None = Field(None, max_length=10)
+    hours: str | None = Field(None, max_length=60)  # pusty napis = wspólne godziny
 
 
 class HoursIn(BaseModel):
@@ -100,7 +101,7 @@ def list_booths(_: dict = Depends(auth.require_admin), conn: sqlite3.Connection 
         "SELECT b.*, (SELECT COUNT(*) FROM donors_stats d WHERE d.booth_id=b.id) AS registered "
         "FROM booths b ORDER BY b.id")
     return [{k: r[k] for k in ("id", "name", "current_genotype", "genotype_updated_at", "matches_count",
-                               "rolls_count", "registered", "building", "date_from", "date_to")}
+                               "rolls_count", "registered", "building", "date_from", "date_to", "hours")}
             | {"is_lecture": bool(r["is_lecture"]), "has_screen": bool(r["screen_token"])} for r in rows]
 
 
@@ -134,6 +135,8 @@ def patch_booth(booth_id: str, body: BoothPatch, _: dict = Depends(auth.require_
             conn.execute("UPDATE booths SET name=? WHERE id=?", (body.name.strip(), booth_id))
         if body.building is not None:
             conn.execute("UPDATE booths SET building=? WHERE id=?", (body.building.strip(), booth_id))
+        if body.hours is not None:
+            conn.execute("UPDATE booths SET hours=? WHERE id=?", (body.hours.strip() or None, booth_id))
         cur = conn.execute("SELECT date_from, date_to FROM booths WHERE id=?", (booth_id,)).fetchone()
         d_from = _iso_date(body.date_from) if body.date_from is not None else cur["date_from"]
         d_to = _iso_date(body.date_to) if body.date_to is not None else cur["date_to"]
@@ -154,10 +157,28 @@ def delete_booth(booth_id: str, _: dict = Depends(auth.require_admin), conn: sql
                             "(SELECT COUNT(*) FROM registration_codes WHERE booth_id=?) + "
                             "(SELECT COUNT(*) FROM promo_codes WHERE booth_id=?)", (booth_id, booth_id, booth_id)).fetchone()[0]
         if used:
-            raise HTTPException(409, "Stoisko ma zapisane głosy w Pucharze, więc nie można go usunąć.")
+            raise HTTPException(409, "Stoisko ma zapisane zgłoszenia do statystyk, więc nie można go usunąć.")
         conn.execute("DELETE FROM genotype_history WHERE booth_id=?", (booth_id,))
         conn.execute("DELETE FROM cup_qr_codes WHERE booth_id=?", (booth_id,))
         conn.execute("DELETE FROM booths WHERE id=?", (booth_id,))
+    return {"ok": True}
+
+
+@router.post("/booths/reset-stats")
+def reset_all_stats(_: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
+    """Zeruje liczniki symulatora (próby, trafienia 10/10) wszystkich stanowisk, także Zajęć. Zgłoszenia do statystyk,
+    historia genotypów, tokeny trafień i dzienne limity prób graczy zostają."""
+    with db.tx(conn):
+        n = conn.execute("UPDATE booths SET rolls_count=0, matches_count=0").rowcount
+    return {"ok": True, "booths": n}
+
+
+@router.post("/booths/{booth_id}/reset-stats")
+def reset_stats(booth_id: str, _: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
+    """Zeruje liczniki symulatora jednego stanowiska (jak ``/booths/reset-stats``)."""
+    with db.tx(conn):
+        if conn.execute("UPDATE booths SET rolls_count=0, matches_count=0 WHERE id=?", (booth_id,)).rowcount == 0:
+            raise HTTPException(404, "Nie ma takiego stoiska.")
     return {"ok": True}
 
 
@@ -316,7 +337,7 @@ def put_dictionary(body: DictionaryIn, _: dict = Depends(auth.require_admin),
         used = {r[0] for r in conn.execute("SELECT DISTINCT faculty FROM donors_stats")}
         missing = sorted(used - seen)
         if missing:
-            raise HTTPException(409, "Nie można usunąć wydziałów, które mają punkty: " + ", ".join(missing) + ".")
+            raise HTTPException(409, "Nie można usunąć wydziałów, które mają zgłoszenia: " + ", ".join(missing) + ".")
         old = db.get_dictionary(conn)
         # „Inne” zawsze na końcu (nie da się go zgubić ani przesunąć).
         db.set_dictionary(conn, {"_note": old.get("_note", ""), "faculties": db.with_other_last(faculties)})
@@ -423,7 +444,7 @@ def put_settings(body: SettingsIn, _: dict = Depends(auth.require_admin), conn: 
     url = body.facebook_url.strip()
     if url and (not url.startswith("https://") or len(url) <= 8 or any(c.isspace() for c in url)):
         raise HTTPException(422, "Link do Facebooka musi zaczynać się od https://.")
-    cup = _normalize_deadline(body.cup_deadline, "Koniec zliczania punktów Pucharu")
+    cup = _normalize_deadline(body.cup_deadline, "Koniec zbierania zgłoszeń do statystyk")
     contest = _normalize_deadline(body.contest_deadline, "Koniec przyjmowania zgłoszeń do konkursu")
     with db.tx(conn):
         db.set_setting(conn, "facebook_url", url)
@@ -455,13 +476,13 @@ def put_students(body: StudentsIn, _: dict = Depends(auth.require_admin), conn: 
     return out
 
 
-# --- głosy w Pucharze -----------------------------------------------------------
+# --- zgłoszenia do statystyk ---------------------------------------------------
 @router.delete("/votes/{vote_id}")
 def delete_vote(vote_id: int, _: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
-    """Usuwa pomyłkowy głos z Pucharu (wiersz donors_stats)."""
+    """Usuwa pomyłkowe zgłoszenie do statystyk (wiersz donors_stats)."""
     with db.tx(conn):
         if conn.execute("DELETE FROM donors_stats WHERE id=?", (vote_id,)).rowcount == 0:
-            raise HTTPException(404, "Nie ma takiego głosu.")
+            raise HTTPException(404, "Nie ma takiego zgłoszenia.")
     return {"ok": True}
 
 
@@ -488,10 +509,13 @@ def summary(date: str | None = None, _: dict = Depends(auth.require_admin),
         players, rolls = g["p"], g["r"]
         matches = sum(1 for r in conn.execute("SELECT matched_at FROM genotype_history WHERE matched_at IS NOT NULL")
                       if config.warsaw_date(r["matched_at"]) == d)
-    podium = [f for f in stats.faculty_counts(conn, d) if f["count"] > 0][:3]
+    eng = stats.engagement(conn, d)
+    # Bez liczb studentów (LS) nie ma WZ: wtedy 3 wydziały z największą liczbą osób (``wz`` = None).
+    top = [f for f in eng["faculties"] if f["wz"] is not None and f["count"] > 0][:3] \
+        or sorted((f for f in eng["faculties"] if f["count"] > 0), key=lambda f: -f["count"])[:3]
     return {"scope": "all" if d is None else "day", "date": date, "registered": registered,
-            "registered_total": total, "podium": podium,
-            "cup": [r for r in stats.cup(conn, d)["ranking"] if r["qualified"]][:3],  # próg LD jak w /api/stats/cup
+            "registered_total": total, "top": top, "wz": eng["overall"]["wz"],
+            "wz_total": eng["overall"]["wz"] if d is None else stats.engagement(conn)["overall"]["wz"],
             "game": {"players": players, "rolls": rolls, "matches": matches}}
 
 
@@ -515,9 +539,9 @@ def _csv(rows: list[list], header: list[str], filename: str) -> Response:
 
 @router.get("/export-csv")
 def export_csv(set: str = "punkty", _: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
-    """``punkty``: głosy w Pucharze (id, wydział, kategoria, status, stoisko, data i godzina UTC). ``stoiska``:
-    liczba głosów wg stoiska, kategorii i doby (zestawienie do audytu §6.3 regulaminu Pucharu).
-    ``zestawienie``: liczba głosów wg wydziału, kategorii i statusu (długi format; nieznany kod statusu = sam kod)."""
+    """``punkty``: zgłoszenia do statystyk (id, wydział, kategoria, status, stoisko, data i godzina UTC). ``stoiska``:
+    liczba zgłoszeń wg stoiska, kategorii i doby. ``zestawienie``: liczba zgłoszeń wg wydziału, kategorii i statusu
+    (długi format; nieznany kod statusu = sam kod)."""
     if set == "zestawienie":
         names = {f["code"]: f["name"] for f in db.get_dictionary(conn)["faculties"]}
         labels = dict(config.STUDY_YEARS)
@@ -525,14 +549,14 @@ def export_csv(set: str = "punkty", _: dict = Depends(auth.require_admin), conn:
                             "GROUP BY faculty, category, study_year ORDER BY faculty, category, study_year").fetchall()
         return _csv([[r["faculty"], names.get(r["faculty"], r["faculty"]), r["category"], r["study_year"],
                       labels.get(r["study_year"], r["study_year"]), r["n"]] for r in rows],
-                    ["faculty", "faculty_name", "category", "study_year", "status_label", "count"], "puchar-zestawienie.csv")
+                    ["faculty", "faculty_name", "category", "study_year", "status_label", "count"], "statystyki-zestawienie.csv")
     if set == "stoiska":
         counts: dict[tuple[str, str, str], int] = {}
         for r in conn.execute("SELECT booth_id, category, created_at FROM donors_stats"):
             key = (r["booth_id"] or "", r["category"], config.warsaw_date(r["created_at"]))
             counts[key] = counts.get(key, 0) + 1
         return _csv([[*k, n] for k, n in sorted(counts.items())], ["booth_id", "category", "date", "count"],
-                    "glosy-wg-stoisk.csv")
+                    "zgloszenia-wg-stoisk.csv")
     return _csv([list(r) for r in conn.execute(
         "SELECT id,faculty,category,study_year,booth_id,created_at FROM donors_stats ORDER BY id")],
-        ["id", "faculty", "category", "study_year", "booth_id", "created_at"], "punkty.csv")
+        ["id", "faculty", "category", "study_year", "booth_id", "created_at"], "zgloszenia.csv")

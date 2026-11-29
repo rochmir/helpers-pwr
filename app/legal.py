@@ -22,7 +22,9 @@ log = logging.getLogger("helpersi.legal")
 
 LEGAL_DIR = Path(__file__).with_name("legal")
 # Dokumenty bazowe (seed z plików): nie można ich usunąć ani ukryć. Kolejność = domyślna kolejność na liście.
-BASE_SLUGS = ("regulamin-konkursu", "regulamin-pucharu", "polityka-prywatnosci")
+BASE_SLUGS = ("regulamin-konkursu", "polityka-prywatnosci")
+# Regulamin Pucharu Dawcy PWr (Puchar odwołany w v6): przy podniesieniu seedu do v6 dokument jest ukrywany, admin może go usunąć.
+RETIRED_SLUGS = ("regulamin-pucharu",)
 # Zmiana któregokolwiek z nich wymaga ponownej zgody w symulatorze.
 CONSENT_SLUGS = ("regulamin-konkursu", "polityka-prywatnosci")
 SLUG_RE = re.compile(r"^[a-z0-9-]{3,60}$")
@@ -53,14 +55,14 @@ def split_title(text: str) -> tuple[str, str]:
 # zmieniany w panelu, więc przy starcie dostaje nową treść seedu (wersja +1). Wartości z commita 463c281 (seed v1) i kolejnych wersji seedu.
 PREVIOUS_SEED_SHA256 = {
     "regulamin-konkursu": ("fb663c80d697b5a038ce8d7204d04654bb79224c0bbd7945dfea6f978fcec72b",),
-    "regulamin-pucharu": ("dc380fa703839da27b8b7d1f0975419f98757a3473b6dd1d817429b997f44da3",),
     "polityka-prywatnosci": ("fca77a29550101ebe375e9186ea6f29f46799aba5441d931ba37f1bf7399b956",
                              "2bff634c64ab4280617fa265e9bad38453060685107aabfc65e541dc4687cf15"),
 }
 SEED_UPDATE_AUTHOR = "system"
 # Wersja treści seedu (pliki app/legal/*.md). Baza z niższą wartością w settings.legal_seed_version dostaje jednorazowo
-# treść z plików (v3: bez fingerprintingu, trzy kategorie głosu; v4: jednorazowy kod QR ważny do zeskanowania; v5: regulaminy v5).
-LEGAL_SEED_VERSION = 5
+# treść z plików (v3: bez fingerprintingu, trzy kategorie głosu; v4: jednorazowy kod QR ważny do zeskanowania; v5: regulaminy v5;
+# v6: bez Pucharu Dawcy PWr, zgłoszenia do statystyk akcji).
+LEGAL_SEED_VERSION = 6
 LEGAL_SEED_KEY = "legal_seed_version"
 
 
@@ -122,6 +124,8 @@ def upgrade_seed_version(conn: sqlite3.Connection) -> None:
             conn.execute("UPDATE legal_documents SET title=?, body_md=?, version=?, updated_at=? WHERE slug=?",
                          (title, body, row["version"] + 1, now, slug))
             log.info("Podniesiono dokument %s do treści seedu v%s (wersja %s)", slug, LEGAL_SEED_VERSION, row["version"] + 1)
+        marks = ",".join("?" * len(RETIRED_SLUGS))
+        conn.execute(f"UPDATE legal_documents SET published=0 WHERE slug IN ({marks})", RETIRED_SLUGS)
         db.set_setting(conn, LEGAL_SEED_KEY, str(LEGAL_SEED_VERSION))
 
 

@@ -114,7 +114,7 @@ async function init() {
       return;
     }
     const me = await api('GET', '/api/cup/me');
-    if (me.voted) showState('Twój głos w Pucharze został już oddany. Dziękujemy!', 'ok');
+    if (me.voted) showState('Twoje zgłoszenie jest już w statystykach akcji. Dziękujemy!', 'ok');
     else if (me.claim) showForm({ category: me.claim.category, booth_name: me.claim.booth_name });
     else showState('Zeskanuj kod QR u wolontariusza na stoisku Helpers\' Generation', 'info');
   } catch (e) {
@@ -136,7 +136,7 @@ form.addEventListener('submit', (ev) => {
     try {
       r = await api('POST', '/api/cup/vote', { faculty: $('#faculty').value, study_year: $('#study-year').value });
     } catch (e) {
-      // Błąd z serwera pokazujemy dosłownie (m.in. „Kod wygasł…”, termin Pucharu, drugi głos).
+      // Błąd z serwera pokazujemy dosłownie (m.in. „Kod wygasł…”, koniec zbierania, drugie zgłoszenie).
       if (e.status === 403 || e.status === 409 || e.status === 410) showState(e.detail || e.message, 'error');
       else setMessage(msg, e.detail || e.message, 'error');
       busy = false;
@@ -144,15 +144,15 @@ form.addEventListener('submit', (ev) => {
       return;
     }
     showOnly('done-section');
-    $('#done-text').textContent = 'Głos przyjęty' + (r.booth_name ? ' (stoisko: ' + r.booth_name + ')' : '')
-      + '. Punkt został przyznany Twojemu wydziałowi w Pucharze Dawcy PWr. Poniżej Twój certyfikat.';
+    $('#done-text').textContent = 'Zgłoszenie przyjęte' + (r.booth_name ? ' (stoisko: ' + r.booth_name + ')' : '')
+      + '. Twój wydział jest już w statystykach akcji. Poniżej Twój certyfikat.';
     if (r.bonus_attempts_granted) {
       $('#bonus-title').textContent = 'Masz ' + r.bonus_attempts_granted + ' dodatkowych prób w HLA Match Maker';
-      $('#bonus-text').textContent = 'To podziękowanie za udział w Pucharze Dawcy PWr. Dodatkowe próby wykorzystujesz po wyczerpaniu 5 prób na dobę na danym stanowisku i nie znikają o północy.';
+      $('#bonus-text').textContent = 'To podziękowanie za zgłoszenie do statystyk akcji. Dodatkowe próby wykorzystujesz po wyczerpaniu 5 prób na dobę na danym stanowisku i nie znikają o północy.';
       if (r.play_path) $('#bonus-play').href = r.play_path;
       $('#bonus-box').hidden = false;
     }
-    // Certyfikat: błąd rysowania nie może cofać już oddanego głosu.
+    // Certyfikat: błąd rysowania nie może cofać już wysłanego zgłoszenia.
     const out = $('#cert-output');
     let errEl = $('#cert-error');
     if (!errEl) {

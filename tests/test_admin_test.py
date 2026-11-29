@@ -167,7 +167,7 @@ def test_wipe(admin, booth, client, monkeypatch):
     assert [tuple(r) for r in conn.execute("SELECT genotype, booth_id, matched_at FROM genotype_history WHERE booth_id=?", (booth,))] == [(st["genotype"], booth, None)]
     assert conn.execute("SELECT COUNT(*) FROM booths").fetchone()[0] == 2  # c13 i Zajęcia
     # dokumenty prawne to nie dane testowe
-    assert conn.execute("SELECT COUNT(*) FROM legal_documents").fetchone()[0] == 3
+    assert conn.execute("SELECT COUNT(*) FROM legal_documents").fetchone()[0] == 2
     conn.close()
     assert admin.get("/api/admin/dictionary").json() == dict_before
     assert not testing.is_armed("x")

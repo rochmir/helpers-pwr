@@ -392,10 +392,11 @@ def test_stats_three_categories(admin, booth, client):
     me = volunteer_me(admin, booth)
     assert me["registered_count"] == 4 and (me["registered_nowy"], me["registered_zarejestrowany"], me["registered_faktyczny"]) == (1, 1, 2)
     sm = admin.get("/api/admin/summary?date=all").json()
-    assert sm["registered"] == 4 and sm["podium"][0]["code"] == "W4N" and sm["podium"][0]["count"] == 3
-    cup = client.get("/api/stats/cup").json()
-    assert all({"nowy", "zarejestrowany", "faktyczny", "registered"} <= set(r) for r in cup["ranking"] + cup["unranked"])
-    assert not any("actual" in r or "potential" in r for r in cup["ranking"] + cup["unranked"])
+    top = {f["code"]: f for f in sm["top"]}  # kolejność wg WZ (LS z seedu): W3 1/1490 przed W4N 3/4576
+    assert sm["registered"] == 4 and [f["code"] for f in sm["top"]] == ["W3", "W4N"] and top["W4N"]["count"] == 3
+    assert (top["W4N"]["nowy"], top["W4N"]["zarejestrowany"], top["W4N"]["faktyczny"]) == (1, 1, 1)
+    assert client.get("/api/stats/cup").status_code == 404  # Puchar odwołany
+    assert not any("actual" in f or "potential" in f for f in s["faculties"])
 
 
 def volunteer_me(c, booth):
@@ -422,8 +423,18 @@ def test_public_booth_list(admin, booth, other_clients, monkeypatch):
     anon = other_clients()
     d = anon.get("/api/booths/public").json()
     assert d["hours"] == "10:00-16:00"
-    assert d["booths"] == [{"building": "W-4", "name": "Budynek W-4", "date_from": "2026-11-02", "date_to": "2026-11-06"},
-                           {"building": "C-13", "name": "Budynek C-13", "date_from": "2026-11-05", "date_to": "2026-11-09"}]
+    assert d["booths"] == [{"building": "W-4", "name": "Budynek W-4", "date_from": "2026-11-02", "date_to": "2026-11-06",
+                            "hours": None},
+                           {"building": "C-13", "name": "Budynek C-13", "date_from": "2026-11-05", "date_to": "2026-11-09",
+                            "hours": None}]
+    # własne godziny stoiska (pusty napis = znów wspólne godziny)
+    assert admin.patch("/api/admin/booths/w4", json={"hours": " 12:00-14:00 "}).status_code == 200
+    d = anon.get("/api/booths/public").json()
+    assert [b["hours"] for b in d["booths"]] == ["12:00-14:00", None] and d["hours"] == "10:00-16:00"
+    assert {b["id"]: b["hours"] for b in admin.get("/api/admin/booths").json()}["w4"] == "12:00-14:00"
+    assert admin.patch("/api/admin/booths/w4", json={"hours": "  "}).status_code == 200
+    assert anon.get("/api/booths/public").json()["booths"][0]["hours"] is None
+    assert admin.patch("/api/admin/booths/w4", json={"hours": "x" * 61}).status_code == 422
     text = str(d)
     assert "genotype" not in text and "play_path" not in text and "t=" not in text
     assert admin.get("/api/admin/booth-hours").json() == {"hours": "10:00-16:00"}
@@ -433,7 +444,7 @@ def test_public_booth_list(admin, booth, other_clients, monkeypatch):
     assert admin.patch("/api/admin/booths/c13", json={"date_from": "zle"}).status_code == 422
     assert admin.patch("/api/admin/booths/c13", json={"date_from": "", "date_to": ""}).status_code == 200
     assert anon.get("/api/booths/public").json()["booths"][-1] == {"building": "C-13", "name": "Budynek C-13",
-                                                                   "date_from": None, "date_to": None}
+                                                                   "date_from": None, "date_to": None, "hours": None}
 
 
 def test_migration_adds_iteration3b_columns(tmp_path, monkeypatch):

@@ -210,12 +210,13 @@ async function proceed(me0) {
   enterPlay(me, problem);
 }
 
-/** Wspolne wypelnienie listy stanowisk i godzin (lista na /graj i okno konca). */
+/** Wspolne wypelnienie listy stanowisk i godzin (lista na /graj i okno konca). Stoisko z wlasnymi godzinami ma je
+ *  w wierszu; wspolne godziny pokazujemy, gdy choc jedno stoisko ich nie ma. */
 function fillBoothList(listEl, hoursEl, booths, hours) {
   listEl.textContent = '';
   for (const b of booths) listEl.append(h('li', {}, boothText(b)));
-  if (hours && booths.length) {
-    hoursEl.textContent = 'Godziny: ' + hours;
+  if (hours && booths.some((b) => !b.hours)) {
+    hoursEl.textContent = (booths.some((b) => b.hours) ? 'Pozostałe stanowiska: ' : 'Godziny: ') + hours;
     hoursEl.hidden = false;
   } else {
     hoursEl.hidden = true;

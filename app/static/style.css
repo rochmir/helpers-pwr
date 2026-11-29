@@ -117,7 +117,7 @@ ul.dots li::before { content: ''; position: absolute; left: .2rem; top: 1rem; wi
 .header-cta { display: none; gap: 1.2rem; flex: none; }
 @media (min-width: 576px) { .header-cta { display: flex; } }
 .subnav { background: var(--grey-bg); }
-.subnav .container { display: grid; grid-template-columns: repeat(4, 1fr); }
+.subnav .container { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
 .subnav a {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; min-width: 0; padding: 1rem .4rem .8rem;
   font-size: 1.2rem; line-height: 1.6rem; font-weight: var(--fw-medium); text-align: center; overflow-wrap: anywhere;
@@ -509,6 +509,11 @@ form .btn { margin-top: 2rem; }
 .live-split { display: inline-flex; flex-wrap: wrap; gap: .2rem 1.6rem; margin-left: .8rem; font-size: 1.5rem; color: var(--grey-dark); }
 .total-split { display: flex; flex-wrap: wrap; gap: .4rem 2.4rem; margin: 1.2rem 0 0; font-size: 1.8rem; color: var(--grey-dark); }
 .total-split b { font-size: 2.4rem; font-variant-numeric: tabular-nums; }
+.total-wz { margin: 1.6rem 0 0; font-size: 1.8rem; color: var(--grey-dark); }
+.total-wz b { font-size: 2.4rem; color: var(--black); font-variant-numeric: tabular-nums; }
+.wz-detail { font-size: 1.4rem; }
+.bar-sub .wz-line { display: block; margin-top: .2rem; }
+.bar-sub .wz-none { font-style: italic; }
 
 /* ---------- wolontariusz ---------- */
 .counters { display: grid; gap: 1.2rem; grid-template-columns: repeat(3, 1fr); margin-bottom: 2.4rem; }

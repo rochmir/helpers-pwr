@@ -1,4 +1,5 @@
-"""Puchar Dawcy PWr: słownik, odbiór kodu QR od wolontariusza (claim) i oddanie głosu; kategoria „post” = +5 prób."""
+"""Zgłoszenia do statystyk akcji (dawniej Puchar Dawcy PWr; adresy /api/cup/* zostają): słownik, odbiór kodu QR od
+wolontariusza (claim) i zgłoszenie wydziału; kategoria „post” = +5 prób."""
 from __future__ import annotations
 
 import sqlite3
@@ -14,8 +15,8 @@ router = APIRouter()
 BAD_QR = "Nieprawidłowy kod QR. Podejdź do stanowiska po nowy kod."
 REVOKED_QR = "Ten kod jest już nieaktualny. Podejdź do stanowiska po nowy kod."
 USED_QR = "Kod został już wykorzystany. Podejdź do stanowiska po nowy kod."
-CLAIM_EXPIRED = "Czas na oddanie głosu minął. Podejdź do stanowiska po nowy kod."
-ALREADY_VOTED = "Z tej przeglądarki oddano już głos w Pucharze Dawcy PWr."
+CLAIM_EXPIRED = "Czas na zgłoszenie minął. Podejdź do stanowiska po nowy kod."
+ALREADY_VOTED = "Z tej przeglądarki wysłano już zgłoszenie do statystyk akcji."
 POST_TAKEN = "Dodatkowe próby za post zostały już dziś odebrane."
 
 

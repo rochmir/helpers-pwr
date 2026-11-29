@@ -221,7 +221,7 @@ export function pollLive(statusEl, render, path = '/api/stats/live', ms = 10000)
 export function boothText(b) {
   const label = (b.building ? b.building + ' - ' : '') + b.name;
   const range = formatDateRange(b.date_from, b.date_to);
-  return label + (range ? ', ' + range : '');
+  return label + (range ? ', ' + range : '') + (b.hours ? ', godz. ' + b.hours : '');
 }
 
 const barState = new WeakMap();

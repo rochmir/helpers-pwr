@@ -73,12 +73,14 @@ def documents_page(conn: sqlite3.Connection = Depends(db.get_db)):
         else '<section class="card"><p>Brak opublikowanych dokumentów.</p></section>'
     return pages.render("dokument.html", {
         "PAGETITLE": "Regulaminy i dokumenty", "TITLE": "Regulaminy i dokumenty",
-        "LEAD": '<p class="lead">Zasady konkursu, turnieju i przetwarzania danych.</p>', "CONTENT": content})
+        "LEAD": '<p class="lead">Zasady konkursu HLA Match Maker i przetwarzania danych.</p>', "CONTENT": content})
 
 
 @router.get("/dokumenty/{slug}", include_in_schema=False)
 def document_page(slug: str, conn: sqlite3.Connection = Depends(db.get_db)):
     row = conn.execute("SELECT * FROM legal_documents WHERE slug=? AND published=1", (slug,)).fetchone()
+    if row is None and slug in legal.RETIRED_SLUGS:
+        return RedirectResponse("/statystyki", status_code=301)  # stare linki z plakatów (Puchar odwołany)
     if row is None:
         raise HTTPException(404, "Nie znaleziono dokumentu.")
     title = escape(row["title"])
@@ -102,7 +104,9 @@ def list_public(conn: sqlite3.Connection = Depends(db.get_db)):
 def admin_list(_: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
     rows = conn.execute("SELECT slug,title,published,sort,version,created_at,updated_at FROM legal_documents "
                         "ORDER BY sort, slug").fetchall()
-    return [{**dict(r), "published": bool(r["published"]), "base": r["slug"] in legal.BASE_SLUGS} for r in rows]
+    # „protected”: bez usuwania (dokument bazowy albo wycofany, którego historia wersji ma zostać)
+    return [{**dict(r), "published": bool(r["published"]), "base": r["slug"] in legal.BASE_SLUGS,
+             "protected": r["slug"] in legal.BASE_SLUGS + legal.RETIRED_SLUGS} for r in rows]
 
 
 @admin_router.post("/preview")
@@ -174,7 +178,7 @@ def admin_update(slug: str, body: DocumentPatch, staff: dict = Depends(auth.requ
 def admin_delete(slug: str, _: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
     with db.tx(conn):
         _row(conn, slug)
-        if slug in legal.BASE_SLUGS:
+        if slug in legal.BASE_SLUGS + legal.RETIRED_SLUGS:
             raise HTTPException(409, "Dokumentu bazowego nie można usunąć.")
         conn.execute("DELETE FROM legal_document_versions WHERE slug=?", (slug,))
         conn.execute("DELETE FROM legal_documents WHERE slug=?", (slug,))

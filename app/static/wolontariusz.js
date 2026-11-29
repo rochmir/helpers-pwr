@@ -1,4 +1,4 @@
-// Czesc panelu dla wolontariusza (liczniki stoiska i jednorazowy kod QR do Pucharu). Logowanie i wybor stoiska robi login.js.
+// Czesc panelu dla wolontariusza (liczniki stoiska i jednorazowy kod QR do zgłoszenia w statystykach). Logowanie i wybor stoiska robi login.js.
 import { api, $, setMessage, qrUrl } from './common.js';
 
 const msg = $('#panel-msg');
@@ -13,13 +13,13 @@ const STATES = {
   active: { badge: 'Czeka na zeskanowanie', icon: 'ti-clock', kind: 'wait', dim: false },
   scanned: { badge: 'Zeskanowano, student wybiera wydział', icon: 'ti-scan', kind: 'wait', dim: true,
     overlay: 'Zeskanowano: student wybiera wydział' },
-  voted: { badge: 'Zużyty, głos oddany', icon: 'ti-circle-check', kind: 'ok', dim: true, overlay: 'Zużyty: głos oddany' },
+  voted: { badge: 'Zużyty, zgłoszenie wysłane', icon: 'ti-circle-check', kind: 'ok', dim: true, overlay: 'Zużyty: zgłoszenie wysłane' },
   granted: { badge: 'Zużyty, przyznano +5 prób', icon: 'ti-circle-check', kind: 'ok', dim: true,
     overlay: 'Zużyty: przyznano +5 prób' },
   revoked: { badge: 'Nieaktualny', icon: 'ti-ban', kind: 'off', dim: true, overlay: 'Nieaktualny' },
 };
 const POLL_MS = 2000;
-const POLL_MAX_MS = 15 * 60 * 1000; // tyle czekamy na głos po zeskanowaniu
+const POLL_MAX_MS = 15 * 60 * 1000; // tyle czekamy na zgłoszenie po zeskanowaniu
 const FINAL = new Set(['voted', 'granted', 'revoked']);
 
 let refreshTimer = null;
@@ -66,7 +66,7 @@ async function refresh() {
   }
 }
 
-/** Po terminie Pucharu trzy kategorie głosu są wyłączone; „post” zostaje. */
+/** Po końcu zbierania zgłoszeń trzy kategorie zgłoszenia są wyłączone; „post” zostaje. */
 function applyClosed(closed, text) {
   cupClosed = closed;
   const note = $('#cup-closed-note');

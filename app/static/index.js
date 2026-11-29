@@ -56,11 +56,11 @@ async function loadBooths() {
       list.append(h('li', {},
         b.building ? h('strong', { class: 'place-building' }, b.building) : null,
         h('span', { class: 'place-name' }, b.name),
-        h('span', { class: 'place-dates' }, formatDateRange(b.date_from, b.date_to))));
+        h('span', { class: 'place-dates' }, [formatDateRange(b.date_from, b.date_to), b.hours ? 'godz. ' + b.hours : ''].filter(Boolean).join(', '))));
     }
     list.hidden = false;
-    if (d.hours) {
-      $('#booth-hours').textContent = 'Godziny: ' + d.hours;
+    if (d.hours && booths.some((b) => !b.hours)) {
+      $('#booth-hours').textContent = (booths.some((b) => b.hours) ? 'Pozostałe stanowiska: ' : 'Godziny: ') + d.hours;
       $('#booth-hours').hidden = false;
     }
   } catch (e) {

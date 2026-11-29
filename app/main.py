@@ -83,7 +83,7 @@ if os.environ.get("TEST_TOOLS") == "1":  # narzędzia testowe tylko lokalnie/w t
 
 # --- strony ---------------------------------------------------------------------
 PAGES = {"/": "index.html", "/graj": "graj.html", "/login": "login.html", "/potwierdz": "potwierdz.html",
-         "/statystyki": "statystyki.html", "/puchar": "puchar.html"}
+         "/statystyki": "statystyki.html"}
 
 
 def _page(filename: str):
@@ -97,8 +97,10 @@ for url, filename in PAGES.items():
 
 
 @app.get("/bitwa", include_in_schema=False)
-def old_battle():
-    return RedirectResponse("/puchar", status_code=301)
+@app.get("/puchar", include_in_schema=False)
+def old_cup():
+    """Puchar Dawcy PWr odwołany: Wskaźnik Zaangażowania wydziałów jest na /statystyki."""
+    return RedirectResponse("/statystyki", status_code=301)
 
 
 @app.get("/admin", include_in_schema=False)

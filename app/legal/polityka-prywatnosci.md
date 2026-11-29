@@ -6,7 +6,7 @@ Edycja grudzień 2026
 
 ## 1. Informacje ogólne
 
-Polityka opisuje, jakie dane przetwarza serwis https://helpers-pwr.rupary.pl (dalej: „Serwis”), obsługujący turniej „Puchar Dawcy PWr” oraz symulator edukacyjny i konkurs „HLA Match Maker”. Serwis został zaprojektowany tak, aby nie zbierać danych pozwalających na identyfikację użytkownika (art. 25 rozporządzenia (UE) 2016/679, dalej: „RODO”).
+Polityka opisuje, jakie dane przetwarza serwis https://helpers-pwr.rupary.pl (dalej: „Serwis”), obsługujący statystyki akcji (liczby osób według Wydziałów i Wskaźnik Zaangażowania) oraz symulator edukacyjny i konkurs „HLA Match Maker”. Serwis został zaprojektowany tak, aby nie zbierać danych pozwalających na identyfikację użytkownika (art. 25 rozporządzenia (UE) 2016/679, dalej: „RODO”).
 
 ## 2. Administratorzy danych
 
@@ -17,15 +17,15 @@ Z uwagi na różne cele przetwarzania występują niezależnie dwaj administrato
 
 ## 3. Jakie dane przetwarza Serwis
 
-1. **Głosowanie w Pucharze Dawcy PWr:** przypisanie głosu odbywa się poprzez zeskanowanie jednorazowego kodu QR wyświetlanego przez wolontariusza na stoisku. Zapisujemy wyłącznie dane o oddanym głosie: wybrany Wydział, kategorię (nowy dawca / zarejestrowany dawca / faktyczny dawca), status uczestnika (rok studiów 1–5, szkoła doktorska albo pracownik), identyfikator stoiska oraz znacznik czasu oddania głosu, bez jakichkolwiek danych osobowych i bez powiązania z sesją użytkownika.
+1. **Zgłoszenie do statystyk akcji:** zgłoszenie odbywa się poprzez zeskanowanie jednorazowego kodu QR wyświetlanego przez wolontariusza na stoisku. Zapisujemy wyłącznie dane czysto statystyczne: wybrany Wydział, kategorię (nowy dawca / zarejestrowany dawca / faktyczny dawca), status uczestnika (rok studiów 1–5, szkoła doktorska albo pracownik), identyfikator stoiska oraz znacznik czasu zgłoszenia, bez jakichkolwiek danych osobowych i bez powiązania z sesją użytkownika. Dane służą wyłącznie do publikowania zbiorczych statystyk akcji.
 2. **Symulator „HLA Match Maker”:** zapisywane są wyłącznie dane techniczne dotyczące korzystania z Symulatora (m.in. pula prób per stanowisko na podstawie anonimowej sesji, czas ważności przepustki na stoisku), niepowiązane z konkretną osobą. W przypadku uzyskania wyniku 10/10 Serwis generuje Token Losu (HG-XXXX-XXXX) i rejestruje w bazie technicznej wyłącznie wartość tokenu, znacznik czasu, wzór antygenowy i stoisko – bez powiązania z sesją gracza.
-3. **Kody wydawane na stoiskach:** w bazie przechowujemy wyłącznie informację o wygenerowaniu jednorazowego kodu QR, przypisanym do niego stanowisku, kategorii („nowy dawca”, „zarejestrowany dawca”, „faktyczny dawca” – będące głosem w Pucharze, oraz „post” – dodatkowe próby w symulatorze) oraz czasie jego wykorzystania, bez powiązania z sesją lub osobą.
+3. **Kody wydawane na stoiskach:** w bazie przechowujemy wyłącznie informację o wygenerowaniu jednorazowego kodu QR, przypisanym do niego stanowisku, kategorii („nowy dawca”, „zarejestrowany dawca”, „faktyczny dawca” – będące zgłoszeniem do statystyk akcji, oraz „post” – dodatkowe próby w symulatorze) oraz czasie jego wykorzystania, bez powiązania z sesją lub osobą.
 4. **Logi serwera i zabezpieczenia:** hosting i dostawca zabezpieczeń mogą tymczasowo przetwarzać adres IP i nagłówki zapytań w celu bezpieczeństwa i diagnostyki. Podstawą jest prawnie uzasadniony interes administratora (art. 6 ust. 1 lit. f RODO) – zapewnienie bezpieczeństwa i ciągłości Serwisu. Dane te nie są przez Administratora wykorzystywane do identyfikacji użytkowników.
 5. Serwis nie stosuje profilowania, reklam, narzędzi śledzących ani fingerprintingu.
 
 ## 4. Pliki cookies i pamięć przeglądarki
 
-Serwis używa wyłącznie technologii niezbędnych do świadczenia usługi wyraźnie żądanej przez użytkownika (art. 399 ust. 3 ustawy – Prawo komunikacji elektronicznej), dlatego nie wymaga zgody. Można je usunąć w ustawieniach przeglądarki; usunięcie może zresetować limity i zablokować ponowne głosowanie.
+Serwis używa wyłącznie technologii niezbędnych do świadczenia usługi wyraźnie żądanej przez użytkownika (art. 399 ust. 3 ustawy – Prawo komunikacji elektronicznej), dlatego nie wymaga zgody. Można je usunąć w ustawieniach przeglądarki; usunięcie może zresetować limity prób w symulatorze.
 
 | Nazwa | Typ / czas życia | Cel |
 |---|---|---|

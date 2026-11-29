@@ -1,4 +1,4 @@
-"""Wolontariusz: liczniki stoiska i jednorazowy kod QR do głosu w Pucharze (4 kategorie, ważny do zeskanowania)."""
+"""Wolontariusz: liczniki stoiska i jednorazowy kod QR do zgłoszenia w statystykach (4 kategorie, ważny do zeskanowania)."""
 from __future__ import annotations
 
 import secrets

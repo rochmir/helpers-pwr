@@ -175,7 +175,7 @@ def test_one_vote_per_session(admin, booth, other_clients, conn):
     p = other_clients()
     assert vote(p, booth, "nowy", "W4N").status_code == 200
     r = claim(p, booth, "zarejestrowany")
-    assert r.status_code == 409 and r.json()["detail"] == "Z tej przeglądarki oddano już głos w Pucharze Dawcy PWr."
+    assert r.status_code == 409 and r.json()["detail"] == "Z tej przeglądarki wysłano już zgłoszenie do statystyk akcji."
     assert conn.execute("SELECT COUNT(*) FROM donors_stats").fetchone()[0] == 1
     # inna sesja głosuje niezależnie
     assert vote(other_clients(), booth, "zarejestrowany", "W3").status_code == 200
@@ -203,7 +203,7 @@ def test_vote_response_has_bonus_fields(admin, booth, client):
 def test_default_deadlines_and_message():
     assert config.cup_deadline() == datetime(2026, 12, 11, 15, 30, tzinfo=timezone.utc)
     assert config.contest_deadline() == datetime(2026, 12, 13, 22, 59, tzinfo=timezone.utc)
-    assert config.cup_closed_message() == "Zliczanie punktów zakończone 11 grudnia 2026 o 16:30."
+    assert config.cup_closed_message() == "Zbieranie zgłoszeń do statystyk zakończone 11 grudnia 2026 o 16:30."
 
 
 def test_cup_closes_at_deadline_boundary(admin, booth, client, other_clients, monkeypatch):
@@ -215,7 +215,7 @@ def test_cup_closes_at_deadline_boundary(admin, booth, client, other_clients, mo
     assert v.post("/api/volunteer/cup-qr", json={"category": "nowy"}).status_code == 200
     assert claim(client, booth, "nowy", t=token).status_code == 200
     set_clock(monkeypatch, deadline)
-    msg = "Zliczanie punktów zakończone 11 grudnia 2026 o 16:30."
+    msg = "Zbieranie zgłoszeń do statystyk zakończone 11 grudnia 2026 o 16:30."
     r = v.post("/api/volunteer/cup-qr", json={"category": "nowy"})
     assert r.status_code == 410 and r.json()["detail"] == msg
     assert v.post("/api/volunteer/cup-qr", json={"category": "post"}).status_code == 200  # post nie zależy od terminu
@@ -233,11 +233,11 @@ def test_deadline_env_override_and_surfaces(admin, booth, client, monkeypatch, c
     monkeypatch.setenv("CONTEST_DEADLINE", "2020-01-02T08:00")
     assert claim(client, booth).status_code == 410
     assert conn.execute("SELECT COUNT(*) FROM donors_stats").fetchone()[0] == 0  # nic nie zapisano
-    msg = "Zliczanie punktów zakończone 2 stycznia 2020 o 09:05."
+    msg = "Zbieranie zgłoszeń do statystyk zakończone 2 stycznia 2020 o 09:05."
     assert admin.post("/api/volunteer/cup-qr", json={"category": "nowy", "booth_id": booth}).json()["detail"] == msg
     me = admin.get("/api/volunteer/me?booth_id=c13").json()
     assert me["cup_closed"] is True and me["cup_closed_message"] == msg
-    cup = client.get("/api/stats/cup").json()
+    cup = client.get("/api/cup/me").json()
     assert cup["cup_closed"] is True and cup["cup_closed_message"] == msg
     cfg = client.get("/api/config").json()
     assert cfg["cup_deadline"] == "2020-01-02T08:05:00Z" and cfg["contest_deadline"] == "2020-01-02T07:00:00Z"
@@ -323,7 +323,7 @@ def test_migration_from_iteration_6_keeps_data_and_is_idempotent(tmp_path, monke
 
 
 def test_migration_on_fresh_db_and_seed_never_overwrites_edits(client, conn, admin):
-    assert conn.execute("SELECT COUNT(*) FROM legal_documents").fetchone()[0] == 3
+    assert conn.execute("SELECT COUNT(*) FROM legal_documents").fetchone()[0] == 2  # bez regulaminu Pucharu (v6)
     admin.put("/api/admin/legal/polityka-prywatnosci", json={"body_md": "## Zmieniona\n\nTreść."})
     db.init_db()
     db.init_db()
@@ -332,27 +332,27 @@ def test_migration_on_fresh_db_and_seed_never_overwrites_edits(client, conn, adm
 
 
 # --- dokumenty prawne -----------------------------------------------------------
-def test_seed_matches_the_two_regulations_verbatim(client, conn):
-    for slug in ("regulamin-konkursu", "regulamin-pucharu"):
+def test_seed_matches_the_two_documents_verbatim(client, conn):
+    for slug in ("regulamin-konkursu", "polityka-prywatnosci"):
         source = (LEGAL_DIR / f"{slug}.md").read_text(encoding="utf-8")
         row = conn.execute("SELECT * FROM legal_documents WHERE slug=?", (slug,)).fetchone()
         assert source == f"# {row['title']}\n\n{row['body_md']}"  # ani słowa zmian
         assert (row["version"], row["published"]) == (1, 1)  # świeża baza: bez podbicia wersji
     titles = {r["slug"]: r["title"] for r in conn.execute("SELECT slug, title FROM legal_documents")}
     assert titles["regulamin-konkursu"] == "Regulamin symulatora edukacyjnego i konkursu twórczego „HLA Match Maker”"
-    assert titles["regulamin-pucharu"].endswith("„Puchar Dawcy PWr”") and titles["polityka-prywatnosci"] == "Polityka prywatności"
+    assert titles["polityka-prywatnosci"] == "Polityka prywatności" and "regulamin-pucharu" not in titles
     assert [r[0] for r in conn.execute("SELECT slug FROM legal_documents ORDER BY sort")] == list(legal.BASE_SLUGS)
 
 
 def test_public_pages_show_date_and_version(client, admin, conn):
-    assert admin.put("/api/admin/legal/regulamin-pucharu", json={"title": "Regulamin Pucharu 2"}).json()["version"] == 2
-    conn.execute("UPDATE legal_documents SET updated_at='2026-11-01T13:30:05Z' WHERE slug IN ('regulamin-pucharu','regulamin-konkursu')")
-    page = client.get("/dokumenty/regulamin-pucharu")
+    assert admin.put("/api/admin/legal/regulamin-konkursu", json={"title": "Regulamin konkursu 2"}).json()["version"] == 2
+    conn.execute("UPDATE legal_documents SET updated_at='2026-11-01T13:30:05Z' WHERE slug='regulamin-konkursu'")
+    page = client.get("/dokumenty/regulamin-konkursu")
     assert page.status_code == 200 and "text/html" in page.headers["content-type"]
     assert "Ostatnia zmiana: 1 listopada 2026, 14:30" in page.text and "Wersja 2" in page.text
-    assert "<h1>Regulamin Pucharu 2</h1>" in page.text and "<title>Regulamin Pucharu 2 · " in page.text
+    assert "<h1>Regulamin konkursu 2</h1>" in page.text and "<title>Regulamin konkursu 2 · " in page.text
     assert "<h2>§ 1. Postanowienia ogólne</h2>" in page.text
-    assert "Wskaźniku Zaangażowania" in page.text and '/static/v/' in page.text and "{{" not in page.text
+    assert "Wskaźnik Zaangażowania" in page.text and '/static/v/' in page.text and "{{" not in page.text
     lst = client.get("/dokumenty").text
     assert "Ostatnia zmiana: 1 listopada 2026, 14:30" in lst and 'href="/dokumenty/regulamin-konkursu"' in lst
     assert client.get("/dokumenty/nie-ma-takiego").status_code == 404
@@ -375,9 +375,10 @@ def test_public_legal_api_and_config_date(client, admin, monkeypatch):
     assert d["latest_update"] == max(x["updated_at"] for x in d["documents"])
     before = client.get("/api/config").json()["legal_updated_at"]
     assert before == max(x["updated_at"] for x in d["documents"] if x["slug"] in ("regulamin-konkursu", "polityka-prywatnosci"))
-    # regulamin Pucharu nie wymusza ponownej zgody w symulatorze, konkursu i polityki tak
+    # dokument spoza zgód (dodany w panelu) nie wymusza ponownej zgody w symulatorze, konkursu i polityki tak
+    assert admin.post("/api/admin/legal", json={"slug": "zasady-dodatkowe", "title": "Z", "body_md": "x"}).status_code == 201
     set_clock(monkeypatch, config.now() + timedelta(hours=1))
-    admin.put("/api/admin/legal/regulamin-pucharu", json={"body_md": "Nowe zasady."})
+    admin.put("/api/admin/legal/zasady-dodatkowe", json={"body_md": "Nowe zasady."})
     assert client.get("/api/config").json()["legal_updated_at"] == before
     admin.put("/api/admin/legal/polityka-prywatnosci", json={"body_md": "Nowa polityka."})
     assert client.get("/api/config").json()["legal_updated_at"] > before
@@ -392,7 +393,8 @@ def test_legal_create_validation_and_listing(admin):
     assert admin.post("/api/admin/legal", json={"slug": "zasady-dodatkowe", "title": "X", "body_md": "y"}).status_code == 409
     rows = admin.get("/api/admin/legal").json()
     assert [x["slug"] for x in rows] == [*legal.BASE_SLUGS, "zasady-dodatkowe"]
-    assert [x["base"] for x in rows] == [True, True, True, False]
+    assert [x["base"] for x in rows] == [True, True, False]
+    assert [x["protected"] for x in rows] == [True, True, False]
     one = admin.get("/api/admin/legal/zasady-dodatkowe").json()
     assert one["title"] == "Zasady dodatkowe" and one["body_md"] == "## A\n\nTreść" and one["versions"] == [] and one["published"] is True
     assert admin.get("/api/admin/legal/nie-ma").status_code == 404
@@ -531,14 +533,14 @@ def test_requirements_list_markdown_dependency():
 
 
 def test_footer_and_nav_naming_in_served_pages(client):
-    for url in ("/", "/graj", "/potwierdz", "/puchar", "/statystyki", "/login", "/dokumenty", "/dokumenty/regulamin-pucharu"):
+    for url in ("/", "/graj", "/potwierdz", "/statystyki", "/login", "/dokumenty", "/dokumenty/regulamin-konkursu"):
         text = client.get(url).text
         assert "Organizator: Samorząd Studencki Politechniki Wrocławskiej, we współpracy z zespołem akcji Helpers' Generation." in text, url
         assert "Nie jest oficjalną stroną Fundacji DKMS." in text, url
         assert 'href="/dokumenty"' in text and 'href="/dokumenty/polityka-prywatnosci"' in text, url
+        assert 'href="/puchar"' not in text and "Puchar Dawcy" not in text, url  # Puchar odwołany
         assert "Bitwa" not in text and "href=\"/bitwa\"" not in text and "{{" not in text.replace("{{CONTACT}}", ""), url
-    assert "Puchar Dawcy PWr" in client.get("/puchar").text and "Wskaźnik Zaangażowania" in client.get("/puchar").text
-    assert "Ranking orientacyjny. Oficjalne wyniki po audycie: 16 grudnia 2026 (Wigilia Aktywnych Studentów, C-18)." in client.get("/puchar").text
+    assert "Wskaźnik Zaangażowania" in client.get("/statystyki").text
     graj = client.get("/graj").text
     assert "Sprawdź parametry" in graj and ">Losuj<" not in graj and "Token Losu" in graj
     assert "1 do 1 000 000" in graj and "Zgłoszenia do konkursu zostały zamknięte." in graj and "@samorzadpwr" in graj

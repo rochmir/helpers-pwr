@@ -520,22 +520,27 @@ function socialBlocks(sm) {
     { t: 'title', text: title, size: 64 },
     { t: 'rule', mt: 24 },
     { t: 'hero', text: Number.isFinite(sm.registered) ? String(sm.registered) : 'Brak danych', size: 170, color: C.red, mt: 20 },
-    { t: 'text', text: sm.scope === 'day' ? 'punktów w Pucharze tego dnia' : 'punktów w Pucharze Dawcy PWr', size: 38, weight: '600', color: C.dark, mt: 0 },
+    { t: 'text', text: sm.scope === 'day' ? 'osób zgłoszonych tego dnia' : 'osób zgłoszonych w akcji', size: 38, weight: '600', color: C.dark, mt: 0 },
   ];
   if (sm.scope === 'day' && Number.isFinite(sm.registered_total)) {
     blocks.push({ t: 'text', text: 'łącznie w akcji: ' + sm.registered_total, size: 34, mt: 8 });
   }
-  const cup = Array.isArray(sm.cup) ? sm.cup.slice(0, 3) : [];
-  const podium = Array.isArray(sm.podium) ? sm.podium.slice(0, 3) : [];
-  blocks.push({ t: 'text', text: cup.length ? 'Puchar Dawcy PWr' : 'Wydziały z największą liczbą punktów', size: 46, weight: '800', color: C.black, mt: 56 });
-  if (cup.length) {
-    cup.forEach((p, i) => {
-      blocks.push({ t: 'fit', text: (p.rank || i + 1) + '. ' + (p.name ? facultyLabel(p) : p.code), size: 38, mt: i ? 18 : 16 });
-      blocks.push({ t: 'text', text: 'WZ: ' + fmtNum(p.wz) + ' (punkty: ' + p.registered + ')', size: 32, color: C.grey, mt: 0 });
-    });
-  } else if (podium.length) {
-    podium.forEach((p, i) => {
-      blocks.push({ t: 'fit', text: (i + 1) + '. ' + (p.name ? facultyLabel(p) : p.code) + ': ' + p.count + ' pkt', size: 38, mt: i ? 12 : 16 });
+  // WZ z API w procentach; na grafice „na 1000 studentów” (x10, ta sama wartość)
+  const pct = (v) => fmtNum((Math.round(v * 1000) / 100).toFixed(2)) + ' na 1000 stud.';
+  blocks.push({ t: 'text', text: 'Wskaźnik Zaangażowania', size: 46, weight: '800', color: C.black, mt: 56 });
+  if (sm.scope === 'day') {
+    const parts = [];
+    if (Number.isFinite(sm.wz)) parts.push(pct(sm.wz) + ' tego dnia');
+    if (Number.isFinite(sm.wz_total)) parts.push(pct(sm.wz_total) + ' łącznie');
+    if (parts.length) blocks.push({ t: 'text', text: 'Cała akcja: ' + parts.join(' · '), size: 34, color: C.dark, mt: 8 });
+  } else if (Number.isFinite(sm.wz)) {
+    blocks.push({ t: 'text', text: 'Cała akcja: ' + pct(sm.wz), size: 34, color: C.dark, mt: 8 });
+  }
+  const top = Array.isArray(sm.top) ? sm.top.slice(0, 3) : [];
+  if (top.length) {
+    top.forEach((p, i) => {
+      blocks.push({ t: 'fit', text: (i + 1) + '. ' + (p.name ? facultyLabel(p) : p.code), size: 38, mt: i ? 18 : 16 });
+      blocks.push({ t: 'text', text: (Number.isFinite(p.wz) ? 'WZ: ' + pct(p.wz) + ' (osób: ' + p.count + ')' : 'osób: ' + p.count), size: 32, color: C.grey, mt: 0 });
     });
   } else {
     blocks.push({ t: 'text', text: 'Brak danych', size: 38, mt: 16 });

@@ -82,7 +82,7 @@ async function showPanel(me) {
   $('#who-role').textContent = ROLE_PL[me.role] || me.role;
   $('#login-title').textContent = me.role === 'admin' ? 'Panel administratora' : 'Panel wolontariusza';
   $('#login-lead').textContent = me.role === 'admin'
-    ? 'Stoiska, konta, liczby studentów, weryfikacja Tokenu Losu, regulaminy i dokumenty, partnerzy, ustawienia, grafiki i narzędzia testowe, a także kody QR do Pucharu Dawcy PWr.'
+    ? 'Stoiska, konta, liczby studentów, weryfikacja Tokenu Losu, regulaminy i dokumenty, partnerzy, ustawienia, grafiki i narzędzia testowe, a także kody QR do zgłoszeń w statystykach akcji.'
     : 'Wybierz stoisko, kategorię i pokaż kod QR osobie po weryfikacji na stoisku.';
   await loadBoothChoices();
   const booth = me.booth && me.booth.id ? me.booth : null;

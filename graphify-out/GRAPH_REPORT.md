@@ -1,23 +1,23 @@
-# Graph Report - helpers-pwr  (2026-11-24)
+# Graph Report - helpers-pwr  (2026-11-29)
 
 ## Corpus Check
-- 53 files · ~63,860 words
+- 51 files · ~63,793 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 15 file(s) not represented in the graph (top: .woff2 7, (none) 4, .css 3)
 
 ## Summary
-- 1132 nodes · 2819 edges · 44 communities (40 shown, 4 thin omitted)
-- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 19 edges (avg confidence: 0.85)
+- 1129 nodes · 2825 edges · 51 communities (46 shown, 5 thin omitted)
+- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 17 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `a66af113`
+- Built from commit: `1844c64a`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - admin.py
-- routes/game.py
+- admin_test.py
 - db.py
 - cert.js
 - test_iter4.py
@@ -28,7 +28,7 @@
 - with
 - test_v3.py
 - test_iter7.py
-- new_session
+- test_iter3.py
 - $
 - partners.py
 - wolontariusz.js
@@ -36,8 +36,8 @@
 - routes/legal.py
 - connect
 - test_lecture.py
-- app/__init__.py
-- stats.py
+- me
+- engagement
 - cup.py
 - auth.py
 - reels.js
@@ -50,144 +50,151 @@
 - api
 - helpersi-pwr
 - Polityka prywatności
-- Regulamin Międzywydziałowego Turnieju „Puchar Dawcy PWr”
+- routes/game.py
 - Regulamin symulatora edukacyjnego i konkursu twórczego „HLA Match Maker”
 - now
 - test_admin_test.py
-- upgrade_seed_version
-- iso
-- cup_deadline
+- get_setting
+- now_iso
+- app/legal.py
 - lokalnie.sh script
-- get_db
+- enter
+- conftest.py
+- h
+- render
+- Throttle
+- pages.py
+- create_booth
+- published
 
 ## God Nodes (most connected - your core abstractions)
-1. `$` - 104 edges
-2. `new_session()` - 53 edges
-3. `connect()` - 51 edges
+1. `$` - 102 edges
+2. `connect()` - 53 edges
+3. `new_session()` - 53 edges
 4. `h()` - 44 edges
 5. `api()` - 43 edges
-6. `tx()` - 34 edges
+6. `tx()` - 36 edges
 7. `volunteer()` - 31 edges
 8. `claim()` - 28 edges
 9. `vote()` - 26 edges
-10. `init_db()` - 25 edges
+10. `now_iso()` - 25 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `test_force_win()` --calls--> `connect()`  [EXTRACTED]
   tests/test_admin_test.py → app/db.py
 - `test_password_hash_not_plaintext()` --calls--> `connect()`  [EXTRACTED]
   tests/test_iter3.py → app/db.py
+- `test_settings_and_facebook_in_config()` --calls--> `init_db()`  [EXTRACTED]
+  tests/test_iter4.py → app/db.py
 - `test_migration_on_fresh_db_and_seed_never_overwrites_edits()` --calls--> `init_db()`  [EXTRACTED]
   tests/test_iter7.py → app/db.py
-- `test_cup_closes_at_deadline_boundary()` --calls--> `cup_deadline()`  [EXTRACTED]
-  tests/test_iter7.py → app/config.py
-- `test_default_deadlines_and_message()` --calls--> `contest_deadline()`  [EXTRACTED]
-  tests/test_iter7.py → app/config.py
+- `test_partner_file_route_blocks_traversal_and_foreign_names()` --calls--> `partners_dir()`  [EXTRACTED]
+  tests/test_iter4.py → app/routes/partners.py
 
 ## Import Cycles
 - 2-file cycle: `app/db.py -> app/legal.py -> app/db.py`
 
-## Communities (44 total, 4 thin omitted)
+## Communities (51 total, 5 thin omitted)
 
 ### Community 0 - "admin.py"
 Cohesion: 0.06
-Nodes (51): get_dictionary(), tx(), BoothIn, BoothPatch, _check_range(), _check_role(), check_token(), create_booth() (+43 more)
+Nodes (54): warsaw_date(), tx(), BoothIn, BoothPatch, _check_range(), _check_role(), check_token(), create_booth() (+46 more)
 
-### Community 1 - "routes/game.py"
-Cohesion: 0.06
-Nodes (33): now_iso(), today(), arm_win(), fake_registrations(), FakeIn, force_win(), ForceWinIn, reset_my_game() (+25 more)
+### Community 1 - "admin_test.py"
+Cohesion: 0.14
+Nodes (14): noon_iso(), arm_win(), fake_registrations(), FakeIn, force_win(), ForceWinIn, reset_my_game(), status() (+6 more)
 
 ### Community 2 - "db.py"
-Cohesion: 0.15
-Nodes (11): _add_column(), _drop_column(), get_booth_hours(), get_students(), _migrate(), _migrate_cup_contest(), _migrate_v3(), _migrate_v3b() (+3 more)
+Cohesion: 0.19
+Nodes (7): get_booth_hours(), get_db(), get_dictionary(), get_students(), _seed(), set_dictionary(), with_other_last()
 
 ### Community 3 - "cert.js"
 Cohesion: 0.09
-Nodes (32): C, canvasBlob(), DATE_LONG, drawFooterBand(), drawFrame(), drawGenotypeRow(), drawHeader(), drawLogo() (+24 more)
+Nodes (40): C, canvasBlob(), DATE_LONG, dateLong(), drawFooterBand(), drawFrame(), drawGenotypeRow(), drawGraphic() (+32 more)
 
 ### Community 4 - "test_iter4.py"
 Cohesion: 0.08
-Nodes (31): add_points(), always_win(), exhaust(), put_students(), roll(), test_cup_day_filter_uses_warsaw_day(), test_cup_ranking_unranked_and_inne(), test_cup_rounding_qualification_and_threshold() (+23 more)
+Nodes (34): add_points(), always_win(), eng(), exhaust(), put_students(), roll(), test_cup_day_filter_uses_warsaw_day(), test_engagement_day_filter() (+26 more)
 
 ### Community 5 - "graj.js"
-Cohesion: 0.09
-Nodes (47): dateLong(), drawGraphic(), makeCanvas(), prepare(), renderDonorCert(), renderPlayerCert(), renderResultCert(), renderSocial() (+39 more)
+Cohesion: 0.10
+Nodes (37): formatWarsawLong(), storageGet(), storageRemove(), storageSet(), boothId, consentOk(), endDlg, enterPlay() (+29 more)
 
 ### Community 6 - "admin.js"
-Cohesion: 0.11
-Nodes (43): allWins, booths, checkLine(), deadlineText(), faculties, fillBoothSelects(), fillDeadline(), genotypeCell() (+35 more)
+Cohesion: 0.09
+Nodes (45): allWins, booths, checkLine(), deadlineText(), faculties, fillBoothSelects(), fillDeadline(), genotypeCell() (+37 more)
 
 ### Community 7 - "test_api.py"
-Cohesion: 0.07
-Nodes (20): test_reset_my_game(), seed_regs(), test_admin_delete_vote(), test_admin_summary_day_vs_all(), test_booth_admin_crud(), test_csv_export(), test_csv_export_zestawienie(), test_dictionary_put() (+12 more)
+Cohesion: 0.08
+Nodes (19): new_session(), seed_regs(), test_admin_summary_day_vs_all(), test_admin_summary_game_by_day(), test_csv_export(), test_csv_export_zestawienie(), test_dictionary_put(), test_donors_stats_privacy() (+11 more)
 
 ### Community 8 - "main.py"
-Cohesion: 0.05
-Nodes (19): dev_no_cache(), booth_by_screen_token(), ekran(), favicon(), old_battle(), old_panels(), _page(), handler() (+11 more)
+Cohesion: 0.06
+Nodes (21): dev_no_cache(), booth_by_screen_token(), ekran(), favicon(), old_cup(), old_panels(), _page(), handler() (+13 more)
 
 ### Community 9 - "with"
 Cohesion: 0.06
 Nodes (35): jobs, obraz, testy, name, needs, runs-on, steps, on (+27 more)
 
 ### Community 10 - "test_v3.py"
-Cohesion: 0.09
-Nodes (39): test_volunteer_and_anonymous_forbidden(), claim(), cup_token(), test_cup_qr_closed_outside_booth_dates(), test_volunteer_permissions(), test_vote_invalid_dictionary(), volunteer(), voter() (+31 more)
+Cohesion: 0.10
+Nodes (30): cup_token(), test_admin_delete_vote(), test_cup_qr_closed_outside_booth_dates(), test_volunteer_permissions(), volunteer(), voter(), test_delete_volunteer_invalidates_session(), test_reset_password_invalidates_session() (+22 more)
 
 ### Community 11 - "test_iter7.py"
-Cohesion: 0.07
-Nodes (17): always_win(), build_old_db(), cup_token_now(), real_win(), roll(), set_clock(), test_bonus_mechanics_present(), test_cup_closes_at_deadline_boundary() (+9 more)
+Cohesion: 0.08
+Nodes (13): always_win(), build_old_db(), cup_token_now(), real_win(), roll(), test_cup_closes_at_deadline_boundary(), test_migration_on_fresh_db_and_seed_never_overwrites_edits(), test_test_token_is_treated_as_nonexistent() (+5 more)
 
-### Community 12 - "new_session"
+### Community 12 - "test_iter3.py"
 Cohesion: 0.10
-Nodes (25): current(), test_arm_not_consumed_when_limit_reached(), enter(), new_session(), test_admin_summary_game_by_day(), test_forced_win(), test_roll_limit_then_daily_reset(), test_roll_requires_session_and_booth() (+17 more)
+Nodes (24): claim(), test_vote_flow(), vote(), force_matches(), roll(), test_actual_vote_gives_twenty(), test_best_today(), test_best_today_win_is_ten_and_resets_next_day() (+16 more)
 
 ### Community 13 - "$"
-Cohesion: 0.16
-Nodes (26): loadDictionary(), loadStudents(), $, barState, CATEGORIES, categorySplit(), countUp(), facultyLabel() (+18 more)
+Cohesion: 0.23
+Nodes (15): $, barState, boothText(), CATEGORIES, countUp(), formatDateRange(), labelTable(), MONTHS_GEN (+7 more)
 
 ### Community 14 - "partners.py"
-Cohesion: 0.13
-Nodes (11): add_partner(), delete_partner(), list_partners(), order_partners(), OrderIn, partner_file(), PartnerIn, partners_dir() (+3 more)
+Cohesion: 0.14
+Nodes (10): add_partner(), delete_partner(), list_partners(), order_partners(), OrderIn, partner_file(), PartnerIn, partners_dir() (+2 more)
 
 ### Community 15 - "wolontariusz.js"
 Cohesion: 0.23
 Nodes (21): applyClosed(), CATS, clearSelection(), ctx, FINAL, hideQr(), initVolunteer(), meUrl() (+13 more)
 
 ### Community 16 - "config.py"
-Cohesion: 0.16
-Nodes (8): contest_deadline(), data_dir(), _db_setting(), _deadline(), env_deadline(), format_pl(), parse_deadline(), secret_key()
+Cohesion: 0.15
+Nodes (10): contest_deadline(), data_dir(), _db_setting(), _deadline(), env_deadline(), format_pl(), parse_deadline(), public_url() (+2 more)
 
 ### Community 17 - "routes/legal.py"
-Cohesion: 0.06
-Nodes (33): legal_contact(), consent_updated_at(), format_updated(), published(), render_markdown(), seed(), split_title(), _update_untouched() (+25 more)
+Cohesion: 0.17
+Nodes (15): admin_create(), admin_delete(), admin_get(), admin_list(), admin_preview(), admin_update(), admin_version(), _body() (+7 more)
 
 ### Community 18 - "connect"
-Cohesion: 0.19
-Nodes (20): db_path(), warsaw_date(), bootstrap_booths(), connect(), get_setting(), init_db(), test_migration_drops_major(), test_bootstrap_booths() (+12 more)
+Cohesion: 0.28
+Nodes (14): db_path(), connect(), init_db(), test_migration_drops_major(), test_migration_adds_iteration3b_columns(), test_migration_from_iteration_2(), test_migration_adds_columns_to_old_tables(), test_migration_backfills_wins_and_drops_raffle() (+6 more)
 
 ### Community 19 - "test_lecture.py"
-Cohesion: 0.13
-Nodes (8): screen_token(), test_booth_screen_rotation_invalidates_old_link(), test_lecture_booth_ignores_booth_dates(), test_lecture_code_is_memorable_on_rotation(), test_lecture_code_opens_screen_without_login(), test_live_stats_split_categories(), test_pass_is_lecture_flag(), test_screen_with_bad_token_is_404_and_hides_play_path()
+Cohesion: 0.14
+Nodes (8): screen_token(), test_booth_screen_rotation_invalidates_old_link(), test_lecture_booth_ignores_booth_dates(), test_lecture_code_is_memorable_on_rotation(), test_lecture_code_opens_screen_without_login(), test_lecture_rotation_keeps_old_code_working(), test_screen_with_bad_token_is_404_and_hides_play_path(), test_screen_with_good_token_works_without_login()
 
-### Community 20 - "app/__init__.py"
-Cohesion: 0.12
-Nodes (7): resolve_booth(), category_counts(), code_status(), cup_qr(), cup_qr_status(), CupQrIn, me()
+### Community 20 - "me"
+Cohesion: 0.22
+Nodes (4): resolve_booth(), code_status(), cup_qr_status(), me()
 
-### Community 21 - "stats.py"
-Cohesion: 0.18
-Nodes (9): day_bounds(), summary(), cup(), cup_route(), faculty_counts(), _faculty_rows(), live(), _wz() (+1 more)
+### Community 21 - "engagement"
+Cohesion: 0.22
+Nodes (5): category_counts(), engagement(), _faculty_rows(), live(), _wz()
 
 ### Community 22 - "cup.py"
-Cohesion: 0.19
-Nodes (7): claim(), ClaimIn, cup_me(), faculties(), _play_path(), vote(), VoteIn
+Cohesion: 0.16
+Nodes (13): cup_closed(), cup_closed_message(), cup_deadline(), claim(), ClaimIn, cup_me(), faculties(), _play_path() (+5 more)
 
 ### Community 23 - "auth.py"
-Cohesion: 0.06
-Nodes (28): _admin_tag(), check_admin_secret(), clear_staff_cookie(), current_staff(), ensure_game_session(), _game_signer(), hash_tag(), new_game_token() (+20 more)
+Cohesion: 0.08
+Nodes (19): _admin_tag(), check_admin_secret(), clear_staff_cookie(), current_staff(), ensure_game_session(), _game_signer(), hash_tag(), new_game_token() (+11 more)
 
 ### Community 24 - "reels.js"
 Cohesion: 0.17
-Nodes (24): qrUrl(), SHAPE_ICONS, SHAPE_NAMES, sleep(), buildReels(), cell(), confetti(), fadeIn() (+16 more)
+Nodes (25): qrUrl(), renderGenotype(), SHAPE_ICONS, SHAPE_NAMES, sleep(), buildReels(), cell(), confetti() (+17 more)
 
 ### Community 25 - "app"
 Cohesion: 0.12
@@ -198,24 +205,24 @@ Cohesion: 0.12
 Nodes (15): build, command, environment, image, ports, volumes, ADMIN_SECRET, COOKIE_SECURE (+7 more)
 
 ### Community 27 - "app/game.py"
-Cohesion: 0.17
-Nodes (12): is_win(), make_match(), new_genotype(), pick_matches(), random_genotype(), roll(), count_matches(), test_make_match_exact_positions() (+4 more)
+Cohesion: 0.22
+Nodes (11): make_match(), new_genotype(), pick_matches(), random_genotype(), roll(), count_matches(), test_make_match_exact_positions(), test_new_genotype_retries_when_taken() (+3 more)
 
 ### Community 28 - "potwierdz.js"
 Cohesion: 0.21
 Nodes (17): setMessage(), buildFaculties(), buildYears(), choose(), form, ICONS, init(), LABELS (+9 more)
 
 ### Community 29 - "misc.py"
-Cohesion: 0.22
-Nodes (7): public_url(), booth_list(), booths_public(), get_config(), healthz(), qr_svg(), test_screen_with_good_token_works_without_login()
+Cohesion: 0.26
+Nodes (4): booth_list(), booths_public(), healthz(), qr_svg()
 
 ### Community 30 - "Connection"
-Cohesion: 0.18
-Nodes (8): _backfill_wins(), create_booth(), ensure_lecture_booth(), fresh_genotype(), genotype_taken(), _insert_win(), new_lecture_screen_code(), record_win()
+Cohesion: 0.16
+Nodes (11): _add_column(), _backfill_wins(), _drop_column(), fresh_genotype(), genotype_taken(), _insert_win(), _migrate(), _migrate_cup_contest() (+3 more)
 
 ### Community 31 - "api"
-Cohesion: 0.16
-Nodes (21): refreshTestStatus(), showPlayLink(), api(), boothText(), fillBoothList(), init(), openEndDialog(), showBoothList() (+13 more)
+Cohesion: 0.17
+Nodes (21): api(), fillBoothList(), init(), openEndDialog(), proceed(), showBoothList(), showLecture(), startFlow() (+13 more)
 
 ### Community 32 - "helpersi-pwr"
 Cohesion: 0.12
@@ -225,47 +232,71 @@ Nodes (15): Aktualizacja, Dokumenty prawne, helpersi-pwr, Jak powstaje obraz, Je
 Cohesion: 0.18
 Nodes (10): 1. Informacje ogólne, 2. Administratorzy danych, 3. Jakie dane przetwarza Serwis, 4. Pliki cookies i pamięć przeglądarki, 5. Dostawcy usług i przekazywanie danych, 6. Konkurs „HLA Match Maker” (Facebook), 7. Prawa osób, których dane dotyczą, 8. Zautomatyzowane decyzje (+2 more)
 
-### Community 34 - "Regulamin Międzywydziałowego Turnieju „Puchar Dawcy PWr”"
-Cohesion: 0.18
-Nodes (10): § 1. Postanowienia ogólne, § 2. Uczestnicy i Wydziały, § 3. Zasady przyznawania punktów, § 4. Wyłonienie zwycięzcy, § 5. Nagrody i ogłoszenie wyników, § 6. Komisja Skrutacyjna, § 7. Protesty, § 8. Dane osobowe i wizerunek (+2 more)
+### Community 34 - "routes/game.py"
+Cohesion: 0.09
+Nodes (10): booth_open(), booth_state(), _booth_state(), EnterIn, _LimitReached, RollIn, screen_state(), SessionIn (+2 more)
 
 ### Community 35 - "Regulamin symulatora edukacyjnego i konkursu twórczego „HLA Match Maker”"
 Cohesion: 0.20
 Nodes (9): § 1. Postanowienia ogólne, § 2. Cele, § 3. Zasady korzystania z Symulatora, § 4. Konkurs – uczestnicy i zadanie, § 5. Komisja i ocena, § 6. Nagrody i prawa autorskie, § 7. Dane osobowe, § 8. Reklamacje i postanowienia końcowe (+1 more)
 
 ### Community 36 - "now"
-Cohesion: 0.22
-Nodes (11): now(), _minute(), seconds_to_change(), _token(), valid(), set_clock(), test_expired_pass_gives_403_even_when_exhausted(), test_pass_is_per_booth_and_expires() (+3 more)
+Cohesion: 0.15
+Nodes (15): now(), seconds_to_change(), test_booth_admin_crud(), test_booth_reset_stats(), vote_new(), set_clock(), test_expired_pass_gives_403_even_when_exhausted(), test_pass_is_per_booth_and_expires() (+7 more)
 
 ### Community 37 - "test_admin_test.py"
-Cohesion: 0.29
-Nodes (3): test_arm_win_wins_even_after_has_won(), test_force_win(), test_test_tools_off_without_env()
+Cohesion: 0.15
+Nodes (9): is_armed(), test_arm_not_consumed_when_limit_reached(), test_arm_win_wins_even_after_has_won(), test_fake_registrations(), test_force_win(), test_reset_my_game(), test_test_tools_off_without_env(), test_volunteer_and_anonymous_forbidden() (+1 more)
 
-### Community 38 - "upgrade_seed_version"
-Cohesion: 0.50
-Nodes (3): set_setting(), upgrade_seed_version(), test_ensure_lecture_booth_copies_old_settings_token()
+### Community 38 - "get_setting"
+Cohesion: 0.20
+Nodes (8): ensure_lecture_booth(), get_setting(), new_lecture_screen_code(), set_setting(), upgrade_seed_version(), test_no_salt_or_rotation_setting(), test_ensure_lecture_booth_copies_old_settings_token(), test_retired_cup_regulations()
 
-### Community 40 - "cup_deadline"
-Cohesion: 0.53
-Nodes (6): cup_closed(), cup_closed_message(), cup_deadline(), _cup_info(), test_deadline_env_override_and_surfaces(), test_default_deadlines_and_message()
+### Community 39 - "now_iso"
+Cohesion: 0.14
+Nodes (13): day_bounds(), iso(), now_iso(), today(), is_win(), booth_pool(), create_session(), enter() (+5 more)
+
+### Community 40 - "app/legal.py"
+Cohesion: 0.16
+Nodes (8): consent_updated_at(), seed(), split_title(), _update_untouched(), test_previous_seed_hashes_are_not_the_current_text(), test_seed_update_leaves_manually_edited_document(), test_seed_update_replaces_untouched_v1_only_once(), test_legal_upgrade_v3()
+
+### Community 43 - "enter"
+Cohesion: 0.18
+Nodes (12): current(), _minute(), _token(), valid(), enter(), test_booth_state_play_path_only_for_staff(), test_enter_requires_session(), test_expired_qr_token_rejected_at_enter() (+4 more)
+
+### Community 44 - "conftest.py"
+Cohesion: 0.17
+Nodes (5): admin(), booth(), client(), conn(), other_clients()
+
+### Community 45 - "h"
+Cohesion: 0.35
+Nodes (12): loadDictionary(), loadStudents(), categorySplit(), facultyLabel(), h(), pollLive(), updateBars(), booths() (+4 more)
+
+### Community 46 - "render"
+Cohesion: 0.22
+Nodes (6): legal_contact(), format_updated(), render_markdown(), render(), document_page(), documents_page()
+
+### Community 49 - "create_booth"
+Cohesion: 0.40
+Nodes (3): bootstrap_booths(), create_booth(), test_bootstrap_booths()
 
 ## Knowledge Gaps
-- **4 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **5 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `tx()` connect `admin.py` to `routes/game.py`, `db.py`, `upgrade_seed_version`, `partners.py`, `routes/legal.py`, `connect`, `app/__init__.py`, `cup.py`, `Connection`?**
-  _High betweenness centrality (0.018) - this node is a cross-community bridge._
+- **Why does `tx()` connect `admin.py` to `admin_test.py`, `db.py`, `routes/game.py`, `get_setting`, `now_iso`, `app/legal.py`, `partners.py`, `create_booth`, `routes/legal.py`, `cup.py`, `Connection`?**
+  _High betweenness centrality (0.023) - this node is a cross-community bridge._
 - **Should `admin.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.06260406260406261 - nodes in this community are weakly interconnected._
-- **Why does `$` connect `$` to `cert.js`, `graj.js`, `admin.js`, `wolontariusz.js`, `reels.js`, `potwierdz.js`, `api`?**
-  _High betweenness centrality (0.017) - this node is a cross-community bridge._
-- **Should `routes/game.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.06345848757271286 - nodes in this community are weakly interconnected._
-- **Why does `connect()` connect `connect` to `routes/game.py`, `db.py`, `test_iter4.py`, `test_admin_test.py`, `upgrade_seed_version`, `test_api.py`, `main.py`, `test_v3.py`, `get_db`, `new_session`, `routes/legal.py`, `test_lecture.py`, `app/__init__.py`, `stats.py`, `Connection`?**
-  _High betweenness centrality (0.016) - this node is a cross-community bridge._
+  _Cohesion score 0.05877167205406994 - nodes in this community are weakly interconnected._
+- **Why does `$` connect `$` to `cert.js`, `graj.js`, `admin.js`, `h`, `wolontariusz.js`, `reels.js`, `potwierdz.js`, `api`?**
+  _High betweenness centrality (0.022) - this node is a cross-community bridge._
+- **Should `admin_test.py` be split into smaller, more focused modules?**
+  _Cohesion score 0.13666666666666666 - nodes in this community are weakly interconnected._
+- **Why does `connect()` connect `connect` to `db.py`, `routes/game.py`, `now`, `test_admin_test.py`, `test_iter4.py`, `test_api.py`, `main.py`, `now_iso`, `test_v3.py`, `enter`, `conftest.py`, `test_iter3.py`, `get_setting`, `app/legal.py`, `create_booth`, `Connection`?**
+  _High betweenness centrality (0.021) - this node is a cross-community bridge._
 - **Should `cert.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.09090909090909091 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.09407665505226481 - nodes in this community are weakly interconnected._
 - **Should `test_iter4.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.07729468599033816 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.07624113475177305 - nodes in this community are weakly interconnected._

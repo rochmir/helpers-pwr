@@ -201,7 +201,7 @@ def test_migration_adds_columns_to_old_tables(tmp_path, monkeypatch):
     conn.close()
 
 
-# --- Puchar Dawcy PWr: Wskaźnik Zaangażowania -----------------------------------
+# --- Wskaźnik Zaangażowania (WZ) wydziałów -----------------------------------
 def put_students(admin, counts, source="GUS 2026"):
     r = admin.put("/api/admin/students", json={"source": source, "counts": counts})
     assert r.status_code == 200, r.text
@@ -214,12 +214,25 @@ def add_points(code, n, day_iso="2026-12-08T10:00:00Z"):
     conn.close()
 
 
-def test_cup_seed_ranks_all_faculties_except_other(admin, booth, client):
+
+def eng(conn_date=None):
+    from app.routes import stats
+    conn = db.connect()
+    try:
+        return stats.engagement(conn, conn_date)
+    finally:
+        conn.close()
+
+
+def test_engagement_seed_covers_all_faculties_except_other(admin, booth, client):
     assert admin.get("/api/admin/students").json()["counts"]["W4N"] == 4576
-    b = client.get("/api/stats/cup").json()
-    assert "Sprawozdanie Rektora" in b["source"] and len(b["ranking"]) == 14
-    assert b["unranked"] == [{"code": "INNE", "name": "Inne", "registered": 0, "nowy": 0, "zarejestrowany": 0, "faktyczny": 0}]
-    assert b["cup_deadline"] == "2026-12-11T15:30:00Z" and b["cup_closed"] is False
+    e = eng()
+    assert "Sprawozdanie Rektora" in e["source"] and len(e["faculties"]) == 15
+    assert [f["code"] for f in e["faculties"] if f["wz"] is None] == ["INNE"]
+    assert e["faculties"][-1] == {"code": "INNE", "name": "Inne", "count": 0, "nowy": 0, "zarejestrowany": 0,
+                                  "faktyczny": 0, "students": None, "wz": None}
+    assert e["overall"] == {"registered": 0, "students": 20893, "wz": 0.0}
+    assert client.get("/api/stats/cup").status_code == 404  # Puchar odwołany
     assert client.get("/api/stats/battle").status_code == 404  # stary adres nie istnieje
 
 
@@ -229,60 +242,12 @@ def test_seed_does_not_overwrite_existing_students(admin):
     assert admin.get("/api/admin/students").json()["counts"] == {"W4N": 10}
 
 
-def test_cup_ranking_unranked_and_inne(admin, booth, client):
-    for fac in ["W4N"] * 3 + ["W13"] * 2 + ["W3", "INNE", "W1"]:
-        assert vote_new(booth, "nowy", fac).status_code == 200
-    # WZ = LD / LS * 100: W4N 3/1000 -> 0.3; W13 2/500 -> 0.4; W3 1/500 -> 0.2 (INNE poza klasyfikacją nawet z liczbą)
-    put_students(admin, {"W4N": 1000, "W13": 500, "W3": 500, "INNE": 100, "W2": None})
-    b = client.get("/api/stats/cup").json()
-    assert b["source"] == "GUS 2026"
-    # LD < 10: wszystkie niekwalifikowane, więc bez miejsca
-    assert [(r["rank"], r["code"], r["registered"], r["students"], r["wz"], r["qualified"]) for r in b["ranking"]] == \
-        [(None, "W13", 2, 500, 0.4, False), (None, "W4N", 3, 1000, 0.3, False), (None, "W3", 1, 500, 0.2, False)]
-    assert set(b["ranking"][0]) == {"rank", "code", "name", "registered", "students", "wz", "qualified", "nowy", "zarejestrowany", "faktyczny"}
-    codes = [u["code"] for u in b["unranked"]]
-    assert len(codes) == 12 and codes[-1] == "INNE" and "W1" in codes and "W4N" not in codes
-    assert {"code": "W1", "name": b["unranked"][codes.index("W1")]["name"], "registered": 1,
-            "nowy": 1, "zarejestrowany": 0, "faktyczny": 0} in b["unranked"]
 
 
-def test_cup_rounding_qualification_and_threshold(admin, booth, client):
-    """WZ z 3 miejscami; próg LD >= 10: poniżej progu wydział jest za kwalifikowanymi, bez miejsca."""
-    add_points("W4N", 20)
-    add_points("W13", 10)
-    put_students(admin, {"W4N": 6000, "W13": 3000})  # 20/6000 = 0.333; 10/3000 = 0.333
-    r = client.get("/api/stats/cup").json()["ranking"]
-    assert r[0]["wz"] == 0.333 and r[0]["qualified"] is True and r[0]["rank"] == 1
-    add_points("W3", 9)
-    put_students(admin, {"W4N": 6000, "W3": 90})  # W3: 9/90 = 10.0, ale LD 9 < 10
-    r = client.get("/api/stats/cup").json()["ranking"]
-    assert [(x["code"], x["qualified"], x["rank"]) for x in r] == [("W4N", True, 1), ("W3", False, None)]
 
 
-def test_cup_tie_order_wz_ld_nowy_then_time(admin, booth, client):
-    """Remis WZ: wyższe LD, potem więcej „nowy”, potem wcześniejszy czas ostatniego punktu."""
-    conn = db.connect()
-    conn.executemany("INSERT INTO donors_stats(faculty,created_at,category) VALUES(?,?,?)",
-                     [("W4N", "2026-12-09T10:00:00Z", "nowy")] * 20 +
-                     [("W13", "2026-12-08T09:00:00Z", "faktyczny")] * 20 +
-                     [("W3", "2026-12-08T10:00:00Z", "nowy")] * 20)
-    conn.close()
-    put_students(admin, {"W4N": 2000, "W13": 2000, "W3": 2000})  # WZ 1.0 każdy, LD 20 każdy
-    r = [x["code"] for x in client.get("/api/stats/cup").json()["ranking"]]
-    # W4N i W3 mają po 20 „nowy” (W4N później, więc W3 wcześniej); W13 bez „nowy” na końcu
-    assert r == ["W3", "W4N", "W13"]
 
 
-def test_cup_tie_at_three_decimals_decided_by_ld(admin, booth, client):
-    """Remis WZ do 3 miejsc: 33/10000 = 0,330 i 10/3030 = 0,330 (po zaokrągleniu); wygrywa wyższe LD."""
-    add_points("W13", 33)
-    add_points("W3", 10)
-    put_students(admin, {"W13": 10000, "W3": 3030})
-    r = client.get("/api/stats/cup").json()["ranking"]
-    assert [(x["code"], x["wz"]) for x in r] == [("W13", 0.33), ("W3", 0.33)]
-    # zero punktów: niekwalifikowany, na końcu
-    put_students(admin, {"W13": 10000, "W3": 3030, "W1": 50})
-    assert [x["code"] for x in client.get("/api/stats/cup").json()["ranking"]] == ["W13", "W3", "W1"]
 
 
 def test_students_validation(admin, booth):
@@ -292,24 +257,90 @@ def test_students_validation(admin, booth):
     assert put_students(admin, {"W4N": 100000, "W3": 1}) == {"source": "GUS 2026", "counts": {"W4N": 100000, "W3": 1}}
 
 
-def test_summary_cup_top3(admin, booth, client):
-    """Top3 w podsumowaniu = tylko wydziały kwalifikowane (LD >= 10), nie każdy z punktami."""
-    add_points("W4N", 10)
-    add_points("W13", 10)
-    add_points("W3", 3)  # poniżej progu
-    put_students(admin, {})
-    assert admin.get("/api/admin/summary?date=all").json()["cup"] == []
-    put_students(admin, {"W4N": 100, "W13": 1000, "W3": 10, "W1": 100})  # W4N WZ 10.0, W13 1.0, W3 30.0 (niekwalifikowany)
-    top = admin.get("/api/admin/summary?date=all").json()["cup"]
-    assert [(r["code"], r["wz"]) for r in top] == [("W4N", 10.0), ("W13", 1.0)]
-    assert admin.get("/api/admin/summary?date=2001-01-01").json()["cup"] == []
 
 
-def test_cup_wz_half_up_rounding(admin, booth, client):
-    """10/3200*100 = 0.3125 -> 0.313 (zaokrąglenie połówkami w górę, bez błędu float)."""
+
+def test_engagement_order_and_no_threshold(admin, booth, client):
+    """WZ malejąco, potem LD; bez progu 10 punktów i bez miejsc; „Inne” i wydziały bez LS na końcu (wz None)."""
+    for fac in ["W4N"] * 3 + ["W13"] * 2 + ["W3", "INNE", "W1"]:
+        assert vote_new(booth, "nowy", fac).status_code == 200
+    # WZ = LD / LS * 100: W4N 3/1000 -> 0.3; W13 2/500 -> 0.4; W3 1/500 -> 0.2; INNE poza WZ nawet z liczbą
+    put_students(admin, {"W4N": 1000, "W13": 500, "W3": 500, "W5": 100, "INNE": 100, "W2": None})
+    e = eng()
+    assert e["source"] == "GUS 2026"
+    assert [(f["code"], f["count"], f["students"], f["wz"]) for f in e["faculties"][:4]] ==         [("W13", 2, 500, 0.4), ("W4N", 3, 1000, 0.3), ("W3", 1, 500, 0.2), ("W5", 0, 100, 0.0)]
+    assert all("rank" not in f and "qualified" not in f for f in e["faculties"])
+    rest = e["faculties"][4:]
+    assert len(rest) == 11 and all(f["wz"] is None and f["students"] is None for f in rest)
+    assert {f["code"]: f["count"] for f in rest if f["count"]} == {"W1": 1, "INNE": 1}
+    # bez WZ: kolejność słownika niezależnie od LD, „Inne” zawsze ostatnie
+    assert vote_new(booth, "nowy", "INNE").status_code == 200
+    rest = eng()["faculties"][4:]
+    assert rest[-1]["code"] == "INNE" and [f["code"] for f in rest][:2] == ["W1", "W2"]
+    # całość tylko z wydziałów z LS: (3+2+1+0) / (1000+500+500+100) * 100 = 0.286 (INNE i W1 pominięte)
+    assert e["overall"] == {"registered": 6, "students": 2100, "wz": 0.286}
+    live = client.get("/api/stats/live").json()
+    assert [f["code"] for f in live["faculties"]] == [f["code"] for f in e["faculties"]]
+    assert live["overall"] == e["overall"] and live["students_source"] == "GUS 2026"
+
+
+def test_engagement_ties_by_ld_only(admin, booth, client):
+    """Remis WZ (do 3 miejsc): wyższe LD wygrywa; przy pełnym remisie kolejność słownika (bez „nowy” i czasu)."""
+    add_points("W13", 33)
+    add_points("W3", 10)
+    put_students(admin, {"W13": 10000, "W3": 3030})  # 0,330 i 0,330
+    assert [(f["code"], f["wz"]) for f in eng()["faculties"][:2]] == [("W13", 0.33), ("W3", 0.33)]
+    conn = db.connect()
+    conn.executemany("INSERT INTO donors_stats(faculty,created_at,category) VALUES(?,?,?)",
+                     [("W4N", "2026-12-08T09:00:00Z", "nowy")] * 20 + [("W2", "2026-12-09T10:00:00Z", "faktyczny")] * 20)
+    conn.close()
+    put_students(admin, {"W4N": 2000, "W2": 2000})  # WZ 1.0 i LD 20 obu: słownik (W2 przed W4N), mimo „nowy” i czasu
+    assert [f["code"] for f in eng()["faculties"][:2]] == ["W2", "W4N"]
+
+
+def test_engagement_wz_half_up_rounding_and_none_without_students(admin, booth, client):
+    """10/3200*100 = 0.3125 -> 0.313 (połówkami w górę, bez błędu float); brak LS = WZ całości None."""
     add_points("W4N", 10)
     put_students(admin, {"W4N": 3200})
-    assert client.get("/api/stats/cup").json()["ranking"][0]["wz"] == 0.313
+    e = eng()
+    assert e["faculties"][0]["wz"] == 0.313 and e["overall"]["wz"] == 0.313
+    put_students(admin, {})
+    e = eng()
+    assert e["overall"] == {"registered": 0, "students": 0, "wz": None}
+    assert all(f["wz"] is None for f in e["faculties"])
+
+
+def test_engagement_day_filter(admin, booth, client):
+    """LD z doby Europe/Warsaw, LS zawsze całe."""
+    add_points("W4N", 2, "2026-12-10T23:30:00Z")  # 11 grudnia w Warszawie
+    add_points("W4N", 1, "2026-12-10T22:30:00Z")
+    put_students(admin, {"W4N": 100})
+    assert eng("2026-12-11")["faculties"][0]["count"] == 2 and eng("2026-12-11")["overall"]["wz"] == 2.0
+    assert eng("2026-12-10")["overall"] == {"registered": 1, "students": 100, "wz": 1.0}
+
+
+def test_summary_top3_and_wz(admin, booth, client):
+    """Top 3 w podsumowaniu: wydziały z WZ i z punktami (bez progu), a bez LS wg punktów; wz doby i całej akcji."""
+    add_points("W4N", 10)
+    add_points("W13", 10)
+    add_points("W3", 3)
+    add_points("W5", 1, "2026-12-09T10:00:00Z")
+    put_students(admin, {})
+    s = admin.get("/api/admin/summary?date=all").json()
+    # bez LS: top 3 wg liczby punktów (remis: kolejność słownika), WZ None
+    assert [(r["code"], r["count"], r["wz"]) for r in s["top"]] == [("W4N", 10, None), ("W13", 10, None), ("W3", 3, None)]
+    assert s["wz"] is None and s["wz_total"] is None
+    assert admin.get("/api/admin/summary?date=2001-01-01").json()["top"] == []
+    put_students(admin, {"W4N": 100, "W13": 1000, "W3": 10, "W5": 1000, "W1": 100})
+    s = admin.get("/api/admin/summary?date=all").json()
+    # W3 3/10 = 30.0, W4N 10.0, W13 1.0, W5 0.1; W1 bez punktów nie wchodzi
+    assert [(r["code"], r["wz"]) for r in s["top"]] == [("W3", 30.0), ("W4N", 10.0), ("W13", 1.0)]
+    assert s["wz"] == s["wz_total"] == 1.086  # 24 / 2210 * 100
+    d = admin.get("/api/admin/summary?date=2026-12-09").json()
+    assert [(r["code"], r["wz"]) for r in d["top"]] == [("W5", 0.1)]
+    assert d["wz"] == 0.045 and d["wz_total"] == 1.086  # 1 / 2210 * 100
+    e = admin.get("/api/admin/summary?date=2001-01-01").json()
+    assert e["top"] == [] and e["wz"] == 0.0
 
 
 def test_cup_day_filter_uses_warsaw_day(admin, booth, client):

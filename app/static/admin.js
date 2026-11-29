@@ -36,20 +36,21 @@ async function loadBooths() {
       const genotypeCell = h('div', { class: 'genotype genotype-mini', 'aria-label': 'Genotyp stoiska' });
       renderGenotype(genotypeCell, b.current_genotype);
       const more = h('details', { class: 'row-menu' }, h('summary', { class: 'btn btn-small' }, icon('ti-dots'), 'Więcej'),
-        h('div', { class: 'row-menu-list' }, act('reset', 'ti-refresh', 'Resetuj genotyp'),
+        h('div', { class: 'row-menu-list' }, act('reset-stats', 'ti-eraser', 'Wyzeruj liczniki', 'Zeruje próby i trafienia 10/10 tego stanowiska'),
+          act('reset', 'ti-refresh', 'Resetuj genotyp'),
           ...(b.is_lecture ? [] : [act('delete', 'ti-trash', 'Usuń stoisko', 'Usuń stoisko', 'btn-danger')])));
       body.append(h('tr', {},
         h('td', { class: 'mono', 'data-label': 'ID' }, b.id),
         h('td', { class: 'booth-name-cell', 'data-label': 'Nazwa' }, b.name, b.is_lecture ? h('small', { class: 'booth-note' }, 'bez wolontariusza, poza wykazami') : null),
-        h('td', { 'data-label': 'Budynek i termin' }, [b.building, formatDateRange(b.date_from, b.date_to)].filter(Boolean).join(', ')),
-        h('td', { class: 'num', 'data-label': 'Głosy w Pucharze' }, b.registered),
+        h('td', { 'data-label': 'Budynek, termin, godziny' }, [b.building, formatDateRange(b.date_from, b.date_to), b.hours ? 'godz. ' + b.hours : ''].filter(Boolean).join(', ')),
+        h('td', { class: 'num', 'data-label': 'Zgłoszenia' }, b.registered),
         h('td', { class: 'num', 'data-label': '10/10' }, b.matches_count), h('td', { class: 'num', 'data-label': 'Próby' }, b.rolls_count),
         h('td', { 'data-label': 'Genotyp' }, genotypeCell),
         h('td', { class: 'actions', 'data-label': 'Akcje' },
           h('a', { class: 'btn btn-small', href: '/stoisko/' + encodeURIComponent(b.id), target: '_blank', rel: 'noopener', title: 'Otwórz ekran stoiska' }, icon('ti-device-tv'), 'Ekran'),
           act('playlink', 'ti-link', 'Symulator', 'Link do symulatora (ważny ok. 1-2 min)'),
           b.is_lecture ? act('screen', 'ti-presentation', 'Link prezentacyjny', 'Ekran z kodem QR', 'btn-primary btn-present') : act('screen', 'ti-device-desktop', 'Link ekranu'),
-          act('rename', 'ti-pencil', 'Nazwa', 'Zmień nazwę'), act('details', 'ti-calendar', 'Termin', 'Budynek i termin'), more)));
+          act('edit', 'ti-pencil', 'Edytuj', 'Nazwa, budynek, termin i godziny'), more)));
     }
     fillBoothSelects();
   });
@@ -60,26 +61,18 @@ $('#booths-body').addEventListener('click', async (ev) => {
   if (!btn) return;
   const id = btn.dataset.id;
   if (btn.dataset.action === 'screen') { await toggleScreenRow(btn); return; }
+  if (btn.dataset.action === 'edit') { toggleEditRow(btn); return; }
   const b = booths.find((x) => x.id === id);
   const enc = encodeURIComponent(id);
   await guard(async () => {
     switch (btn.dataset.action) {
-      case 'rename': {
-        const name = prompt('Nowa nazwa stoiska:', b ? b.name : '');
-        if (!name || !name.trim()) return;
-        await api('PATCH', '/api/admin/booths/' + enc, { name: name.trim() });
-        break;
-      }
-      case 'details': {
-        const building = prompt('Budynek (np. C-13):', b ? b.building : '');
-        if (building === null) return;
-        const from = prompt('Stanowisko od (RRRR-MM-DD, puste = bez daty):', b && b.date_from ? b.date_from : '');
-        if (from === null) return;
-        const to = prompt('Stanowisko do (RRRR-MM-DD, puste = bez daty):', b && b.date_to ? b.date_to : '');
-        if (to === null) return;
-        await api('PATCH', '/api/admin/booths/' + enc, { building: building.trim(), date_from: from.trim(), date_to: to.trim() });
-        break;
-      }
+      case 'reset-stats':
+        if (!confirm('Wyzerować liczniki stanowiska „' + (b ? b.name : id) + '” (próby: ' + (b ? b.rolls_count : '?') +
+          ', trafienia 10/10: ' + (b ? b.matches_count : '?') + ')? Zgłoszenia do statystyk i tokeny trafień zostają. Tej operacji nie można cofnąć.')) return;
+        await api('POST', '/api/admin/booths/' + enc + '/reset-stats');
+        await loadBooths();
+        setMessage(msg, 'Liczniki stanowiska wyzerowane.', 'ok');
+        return;
       case 'playlink':
         await showPlayLink(id, $('#booth-link-out'));
         return;
@@ -96,15 +89,64 @@ $('#booths-body').addEventListener('click', async (ev) => {
   });
 });
 
-/** Rozwija pod wierszem stoiska pole z linkiem do ekranu (zwija, gdy jest już otwarte). */
-async function toggleScreenRow(btn) {
+/** Rozwija pod wierszem stoiska dodatkowy wiersz rodzaju kind (zwija, gdy jest już otwarty; inny rodzaj zastępuje).
+ *  Zwraca kontener albo null, gdy wiersz został zwinięty. */
+function toggleRowBox(btn, kind) {
   const row = btn.closest('tr');
-  if (row.nextElementSibling && row.nextElementSibling.classList.contains('screen-row')) {
-    row.nextElementSibling.remove();
-    return;
+  const next = row.nextElementSibling;
+  if (next && next.classList.contains('screen-row')) {
+    next.remove();
+    if (next.dataset.kind === kind) return null;
   }
   const box = h('div', { class: 'inline-form' });
-  row.after(h('tr', { class: 'screen-row' }, h('td', { colspan: 8 }, box)));
+  row.after(h('tr', { class: 'screen-row', 'data-kind': kind }, h('td', { colspan: 8 }, box)));
+  return box;
+}
+
+/** Formularz edycji stoiska pod wierszem: nazwa, budynek, daty i własne godziny. */
+function toggleEditRow(btn) {
+  const box = toggleRowBox(btn, 'edit');
+  if (!box) return;
+  const b = booths.find((x) => x.id === btn.dataset.id);
+  const field = (id, label, attrs) => h('div', {}, h('label', { for: id }, label), h('input', { id, ...attrs }));
+  const p = 'eb-' + b.id + '-';
+  const form = h('form', { class: 'booth-edit', 'data-id': b.id },
+    h('div', { class: 'field-row' },
+      field(p + 'name', 'Nazwa', { type: 'text', name: 'name', required: true, maxlength: 80, value: b.name }),
+      field(p + 'building', 'Budynek', { type: 'text', name: 'building', maxlength: 40, placeholder: 'np. C-13', value: b.building || '' })),
+    h('div', { class: 'field-row' },
+      field(p + 'from', 'Od', { type: 'date', name: 'date_from', value: b.date_from || '' }),
+      field(p + 'to', 'Do', { type: 'date', name: 'date_to', value: b.date_to || '' })),
+    field(p + 'hours', 'Godziny tego stanowiska (puste = wspólne godziny)', { type: 'text', name: 'hours', maxlength: 60, placeholder: 'np. 10:00-16:00', value: b.hours || '' }),
+    h('div', { class: 'copy-row' },
+      h('button', { class: 'btn btn-primary', type: 'submit' }, icon('ti-device-floppy'), 'Zapisz'),
+      h('button', { class: 'btn', type: 'button', 'data-edit': 'cancel' }, 'Anuluj')));
+  box.append(form);
+  form.elements.name.focus();
+}
+
+$('#booths-body').addEventListener('submit', async (ev) => {
+  const form = ev.target.closest('form.booth-edit');
+  if (!form) return;
+  ev.preventDefault();
+  const f = form.elements;
+  await guard(async () => {
+    await api('PATCH', '/api/admin/booths/' + encodeURIComponent(form.dataset.id), { name: f.name.value.trim(),
+      building: f.building.value.trim(), date_from: f.date_from.value, date_to: f.date_to.value, hours: f.hours.value.trim() });
+    await loadBooths();
+    setMessage(msg, 'Zapisano zmiany stoiska.', 'ok');
+  });
+});
+
+$('#booths-body').addEventListener('click', (ev) => {
+  const btn = ev.target.closest('button[data-edit="cancel"]');
+  if (btn) btn.closest('tr').remove();
+});
+
+/** Rozwija pod wierszem stoiska pole z linkiem do ekranu (zwija, gdy jest już otwarte). */
+async function toggleScreenRow(btn) {
+  const box = toggleRowBox(btn, 'screen');
+  if (!box) return;
   await guard(async () => {
     renderScreenLink(btn.dataset.id, box, (await api('GET', '/api/admin/booths/' + encodeURIComponent(btn.dataset.id) + '/screen')).url);
   });
@@ -161,8 +203,19 @@ $('#booth-form').addEventListener('submit', async (ev) => {
     await api('POST', '/api/admin/booths', { id: $('#nb-id').value.trim(), name: $('#nb-name').value.trim(),
       building: $('#nb-building').value.trim(), date_from: $('#nb-from').value || null, date_to: $('#nb-to').value || null });
     ev.target.reset();
-    setMessage(msg, 'Stoisko utworzone.', 'ok');
     await loadBooths();
+    setMessage(msg, 'Stoisko utworzone.', 'ok');
+  });
+});
+
+$('#reset-all-stats').addEventListener('click', async () => {
+  const word = prompt('Wyzerować liczniki prób i trafień 10/10 WSZYSTKICH stanowisk (także Zajęć)? Zgłoszenia do statystyk i tokeny trafień zostają.\n\nWpisz ZERUJ, aby potwierdzić:');
+  if (word === null) return;
+  if (word.trim().toUpperCase() !== 'ZERUJ') { setMessage(msg, 'Nie wyzerowano: potwierdzenie musi brzmieć ZERUJ.', 'error'); return; }
+  await guard(async () => {
+    const r = await api('POST', '/api/admin/booths/reset-stats');
+    await loadBooths();
+    setMessage(msg, 'Wyzerowano liczniki ' + r.booths + ' stanowisk.', 'ok');
   });
 });
 
@@ -349,7 +402,7 @@ graphicButton('#social-btn', '#social-output', async (out) => {
 });
 
 
-// ---------- liczby studentow (Puchar Dawcy PWr) ----------
+// ---------- liczby studentow (Wskaznik Zaangazowania) ----------
 async function loadStudents() {
   const d = await api('GET', '/api/admin/students');
   const counts = d.counts || {};
@@ -551,7 +604,7 @@ function fillBoothSelects() {
     sel.textContent = '';
     if (withEmpty) sel.append(h('option', { value: '' }, 'losowe'));
     for (const b of booths) {
-      if (b.is_lecture && withEmpty) continue; // sztuczne głosy: na Zajęciach nie ma wolontariusza
+      if (b.is_lecture && withEmpty) continue; // sztuczne zgłoszenia: na Zajęciach nie ma wolontariusza
       sel.append(h('option', { value: b.id }, b.name + ' (' + b.id + ')'));
     }
     if ([...sel.options].some((o) => o.value === cur)) sel.value = cur;
@@ -633,7 +686,7 @@ $('#t-fake').addEventListener('click', () => runTest($('#t-fake-result'), async 
   if ($('#t-fake-booth').value) body.booth_id = $('#t-fake-booth').value;
   if ($('#t-fake-date').value) body.date = $('#t-fake-date').value;
   const r = await api('POST', T + 'fake-registrations', body);
-  testResult($('#t-fake-result'), 'Dodano testowych punktów: ' + r.created + '.', 'ok');
+  testResult($('#t-fake-result'), 'Dodano testowych zgłoszeń: ' + r.created + '.', 'ok');
   await loadBooths();
 }));
 
@@ -642,7 +695,7 @@ $('#t-wipe-confirm').addEventListener('input', () => {
 });
 
 $('#t-wipe').addEventListener('click', () => runTest($('#t-wipe-result'), async () => {
-  if (!confirm('Na pewno usunąć wszystkie punkty i dane graczy? Tej operacji nie można cofnąć.')) return;
+  if (!confirm('Na pewno usunąć wszystkie zgłoszenia i dane graczy? Tej operacji nie można cofnąć.')) return;
   await api('POST', T + 'wipe', { confirm: $('#t-wipe-confirm').value.trim() });
   $('#t-wipe-confirm').value = '';
   $('#t-wipe').disabled = true;
@@ -724,7 +777,7 @@ async function loadLegal() {
         h('td', { class: 'actions' },
           h('button', { class: 'btn btn-small', type: 'button', 'data-legal': 'edit', 'data-slug': d.slug }, icon('ti-pencil'), 'Edytuj'),
           h('a', { class: 'btn btn-small', href: '/dokumenty/' + encodeURIComponent(d.slug), target: '_blank', rel: 'noopener' }, icon('ti-external-link'), 'Otwórz'),
-          d.base ? '' : h('button', { class: 'btn btn-small', type: 'button', 'data-legal': 'delete', 'data-slug': d.slug }, icon('ti-trash'), 'Usuń'))));
+          d.protected ? '' : h('button', { class: 'btn btn-small', type: 'button', 'data-legal': 'delete', 'data-slug': d.slug }, icon('ti-trash'), 'Usuń'))));
     }
   });
 }

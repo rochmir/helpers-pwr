@@ -300,7 +300,7 @@ def test_csv_export_zestawienie(admin, booth, client):
     """Zestawienie wydział × kategoria × status: COUNT(*) w długim formacie, nazwa wydziału i etykieta statusu."""
     seed_regs(admin, client, booth)
     r = admin.get("/api/admin/export-csv?set=zestawienie")
-    assert r.headers["content-disposition"] == 'attachment; filename="puchar-zestawienie.csv"'
+    assert r.headers["content-disposition"] == 'attachment; filename="statystyki-zestawienie.csv"'
     lines = r.content.decode("utf-8-sig").splitlines()
     assert lines[0] == "faculty,faculty_name,category,study_year,status_label,count"
     assert len(lines) == 4 and lines[1].startswith("W13,") and lines[1].endswith(",nowy,1,1. rok,1")
@@ -314,10 +314,17 @@ def test_live_stats(admin, booth, client):
     s = client.get("/api/stats/live").json()
     assert s["total"] == 5
     assert len(s["faculties"]) == 15
-    # kolejność słownika (to nie jest ranking), same punkty
-    assert [f["code"] for f in s["faculties"]][:4] == ["W1", "W2", "W3", "W4N"]
+    # Wskaźnik Zaangażowania (LS z seedu): W13 1/641 = 0.156, W3 1/1490 = 0.067, W4N 3/4576 = 0.066; potem WZ 0
+    # w kolejności słownika, „Inne” (bez WZ) na końcu
+    codes = [f["code"] for f in s["faculties"]]
+    assert codes[:5] == ["W13", "W3", "W4N", "W1", "W2"] and codes[-1] == "INNE"
+    assert [f["wz"] for f in s["faculties"][:3]] == [0.156, 0.067, 0.066] and s["faculties"][-1]["wz"] is None
     assert {f["code"]: f["count"] for f in s["faculties"] if f["count"]} == {"W4N": 3, "W13": 1, "W3": 1}
-    assert all(set(f) == {"code", "name", "count", "nowy", "zarejestrowany", "faktyczny"} for f in s["faculties"])
+    assert all(set(f) == {"code", "name", "count", "nowy", "zarejestrowany", "faktyczny", "students", "wz"}
+               for f in s["faculties"])
+    # całość: 5 / suma LS 14 wydziałów z seedu (20893) * 100 = 0.024
+    assert s["overall"] == {"registered": 5, "students": 20893, "wz": 0.024}
+    assert "Sprawozdanie Rektora" in s["students_source"]
     assert (s["total_nowy"], s["total_zarejestrowany"], s["total_faktyczny"]) == (5, 0, 0)
     assert s["booths"] == [{"id": "c13", "name": "Budynek C-13", "registered": 5, "nowy": 5, "zarejestrowany": 0,
                             "faktyczny": 0, "matches_count": 0, "rolls_count": 1}]
@@ -331,12 +338,14 @@ def test_admin_summary_day_vs_all(admin, booth, client, monkeypatch):
     today = config.today()
     d = admin.get(f"/api/admin/summary?date={today}").json()
     assert d["scope"] == "day" and d["date"] == today and d["registered"] == 3 and d["registered_total"] == 5
-    # remis: kolejność ze słownika (W3, W4N, W13), nie alfabetyczna
-    assert [(f["code"], f["count"]) for f in d["podium"]] == [("W3", 1), ("W4N", 1), ("W13", 1)]
-    assert "battle" not in d and "cup" in d
+    # top wg WZ doby (LS z seedu): W13 1/641, W3 1/1490, W4N 1/4576
+    assert [(f["code"], f["count"]) for f in d["top"]] == [("W13", 1), ("W3", 1), ("W4N", 1)]
+    assert not {"battle", "cup", "podium"} & set(d)
+    assert d["wz"] == 0.014 and d["wz_total"] == 0.024  # 3 / 20893 i 5 / 20893
     a = admin.get("/api/admin/summary?date=all").json()
-    assert a["scope"] == "all" and a["registered"] == 5 and a["podium"][0]["code"] == "W4N"
-    assert a["podium"][0]["count"] == 3 and len(a["podium"]) == 3
+    assert a["scope"] == "all" and a["registered"] == 5 and a["top"][0]["code"] == "W13"
+    assert [f["code"] for f in a["top"]] == ["W13", "W3", "W4N"] and a["top"][2]["count"] == 3
+    assert a["wz"] == a["wz_total"] == 0.024
     old = admin.get("/api/admin/summary?date=2020-01-01").json()
     assert old["registered"] == 2 and old["game"] == {"players": 0, "rolls": 0, "matches": 0}
     assert admin.get("/api/admin/summary?date=zle").status_code == 422
@@ -404,7 +413,7 @@ def test_booth_admin_crud(admin, booth):
     row = admin.get("/api/admin/booths").json()[0]
     assert row["id"] == "c13" and set(row) == {"id", "name", "current_genotype", "genotype_updated_at",
                                                "matches_count", "rolls_count", "registered",
-                                               "building", "date_from", "date_to", "is_lecture", "has_screen"}
+                                               "building", "date_from", "date_to", "hours", "is_lecture", "has_screen"}
     g = admin.post("/api/admin/booths/c13/reset-genotype", json={}).json()["genotype"]
     assert g != row["current_genotype"] and len(g) == 10
     vote_new("c13")
@@ -414,6 +423,26 @@ def test_booth_admin_crud(admin, booth):
     assert admin.delete("/api/admin/booths/tmp", headers=JSON).status_code == 200
     assert admin.delete("/api/admin/booths/tmp", headers=JSON).status_code == 404
 
+
+
+def test_booth_reset_stats(admin, booth, client, other_clients):
+    """Zerowanie liczników symulatora (próby, trafienia) jednego stanowiska albo wszystkich, także Zajęć;
+    zgłoszenia do statystyk zostają."""
+    vote_new("c13")
+    conn = db.connect()
+    conn.execute("UPDATE booths SET rolls_count=7, matches_count=2")
+    conn.close()
+    assert admin.post("/api/admin/booths/nie-ma/reset-stats", json={}).status_code == 404
+    assert other_clients().post("/api/admin/booths/c13/reset-stats", json={}).status_code == 401
+    assert admin.post("/api/admin/booths/c13/reset-stats", json={}).json() == {"ok": True}
+    rows = {r["id"]: r for r in admin.get("/api/admin/booths").json()}
+    assert (rows["c13"]["rolls_count"], rows["c13"]["matches_count"], rows["c13"]["registered"]) == (0, 0, 1)
+    assert (rows["zajecia"]["rolls_count"], rows["zajecia"]["matches_count"]) == (7, 2)
+    assert other_clients().post("/api/admin/booths/reset-stats", json={}).status_code == 401
+    assert admin.post("/api/admin/booths/reset-stats", json={}).json() == {"ok": True, "booths": 2}
+    rows = admin.get("/api/admin/booths").json()
+    assert all(r["rolls_count"] == 0 and r["matches_count"] == 0 for r in rows) and len(rows) == 2
+    assert client.get("/api/stats/live").json()["total"] == 1
 
 # --- ogólne ---------------------------------------------------------------------
 def test_json_content_type_required(client, booth):
@@ -473,10 +502,11 @@ def test_pages(client):
     assert client.get("/stoisko/Bad!").status_code == 404
     client.post("/api/auth/login", json={"login": "admin", "password": "test-admin-secret"})
     assert client.get("/stoisko/c13").status_code == 200
-    for url in ("/", "/graj", "/puchar", "/potwierdz", "/statystyki", "/login", "/dokumenty", "/dokumenty/regulamin-konkursu"):
+    for url in ("/", "/graj", "/potwierdz", "/statystyki", "/login", "/dokumenty", "/dokumenty/regulamin-konkursu"):
         assert client.get(url).status_code == 200, url
-    r = client.get("/bitwa", follow_redirects=False)
-    assert r.status_code == 301 and r.headers["location"] == "/puchar"
+    for old in ("/bitwa", "/puchar"):  # Puchar odwołany: WZ wydziałów jest na /statystyki
+        r = client.get(old, follow_redirects=False)
+        assert r.status_code == 301 and r.headers["location"] == "/statystyki", old
 
 
 def test_bootstrap_booths(client, monkeypatch):

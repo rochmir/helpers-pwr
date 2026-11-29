@@ -1,7 +1,7 @@
 # helpersi-pwr
 
 Aplikacja na akcję rejestracji dawców szpiku (DKMS) na Politechnice Wrocławskiej: symulator HLA „HLA Match Maker – Sprawdź Parametry”
-i towarzyszący konkurs, jednorazowe kody QR (ważne do zeskanowania) pokazywane przez wolontariuszy do głosu w Pucharze Dawcy PWr, statystyki, Puchar oraz wspólny panel personelu.
+i towarzyszący konkurs, jednorazowe kody QR (ważne do zeskanowania) pokazywane przez wolontariuszy do zgłoszenia wydziału w statystykach akcji, statystyki ze Wskaźnikiem Zaangażowania oraz wspólny panel personelu.
 Reguły wynikają z dwóch regulaminów (do wglądu na `/dokumenty`). Adres docelowy: https://helpers-pwr.rupary.pl.
 
 ## Prywatność
@@ -11,9 +11,9 @@ Reguły wynikają z dwóch regulaminów (do wglądu na `/dokumenty`). Adres doce
 - sesje symulatora (losowy identyfikator, liczba prób na dzień, flaga „wygrał”, czas zgody, token i wzór własnego trafienia do odtworzenia certyfikatu),
 - trafienia 10/10 (Token Losu `HG-XXXX-XXXX`): token, znacznik czasu, wzór, stoisko, numer porządkowy i czas oznaczenia jako wykorzystany. Bez powiązania z sesją (`wins.session_id` jest NULL),
 - sesje symulatora (losowy identyfikator w ciasteczku `hp_game`, liczba prób na dzień i stanowisko w `booth_plays`, flaga „wygrał”, czas zgody, dodatkowe próby,
-  flaga „oddał głos” `cup_voted`, tymczasowy claim kodu QR na 10 minut, data odebrania bonusu „post”, token i wzór własnego trafienia do odtworzenia certyfikatu),
-- głosy w Pucharze (`donors_stats`): wydział, kategoria (nowy / zarejestrowany / faktyczny), status (rok studiów 1–5, szkoła doktorska, pracownik), stoisko i znacznik czasu. **Bez powiązania z sesją**, bez urządzenia, bez danych osobowych,
-- jednorazowe kody QR Pucharu zapisujemy w `cup_qr_codes` (losowy identyfikator, stoisko, kategoria, konto wolontariusza, czasy wygenerowania, zeskanowania i oddania głosu), bez powiązania z sesją studenta,
+  flaga „wysłał zgłoszenie” `cup_voted`, tymczasowy claim kodu QR na 10 minut, data odebrania bonusu „post”, token i wzór własnego trafienia do odtworzenia certyfikatu),
+- zgłoszenia do statystyk (`donors_stats`, dane czysto statystyczne): wydział, kategoria (nowy / zarejestrowany / faktyczny), status (rok studiów 1–5, szkoła doktorska, pracownik), stoisko i znacznik czasu. **Bez powiązania z sesją**, bez urządzenia, bez danych osobowych,
+- jednorazowe kody QR zgłoszeń zapisujemy w `cup_qr_codes` (losowy identyfikator, stoisko, kategoria, konto wolontariusza, czasy wygenerowania, zeskanowania i zgłoszenia), bez powiązania z sesją studenta,
 - historyczne tabele `registration_codes` i `promo_codes` (z wersji sprzed v3) zostają w starszych bazach, ale nic w nie nie piszemy; czyści je tylko „wipe” w narzędziach testowych,
 - dokumenty prawne (treść, wersje), partnerów (nazwa i plik logo w `DATA_DIR/partners`).
 
@@ -40,13 +40,13 @@ Ranga jest czytana z bazy przy każdym żądaniu, więc degradacja i reset hasł
 | Możliwość | Wolontariusz | Admin |
 |---|---|---|
 | Wybór stoiska po zalogowaniu | tak | tak |
-| Kod QR do Pucharu (4 kategorie: nowy, zarejestrowany, faktyczny, post) | tylko wybrane stoisko | każde stoisko |
+| Kod QR do zgłoszenia (4 kategorie: nowy, zarejestrowany, faktyczny, post) | tylko wybrane stoisko | każde stoisko |
 | Ekran stoiska `/stoisko/{id}` (wymaga zalogowania; bez sesji przekierowanie na `/login?next=...`) | tak | tak |
 | Stały link publicznego ekranu `/ekran/{token}` (bez logowania; tworzy i rotuje admin w panelu) | nie | tak |
-| Liczniki głosów | tylko wybrane stoisko | wszystkie stoiska |
+| Liczniki zgłoszeń | tylko wybrane stoisko | wszystkie stoiska |
 | Stoiska, konta i rangi, słownik wydziałów, liczby studentów, partnerzy (kolejność strzałkami), ustawienia i terminy | nie | tak |
 | Trafienia 10/10, weryfikacja Tokenu Losu, dokumenty prawne, podsumowania, eksport CSV, grafiki | nie | tak |
-| Statystyki (`/statystyki`) i Puchar Dawcy PWr (`/puchar`) | publiczne | publiczne |
+| Statystyki ze Wskaźnikiem Zaangażowania (`/statystyki`; `/puchar` przekierowuje tutaj) | publiczne | publiczne |
 
 Konta zakłada admin w panelu. Awaryjne konto: login `admin` + hasło `ADMIN_SECRET` (bez wiersza w bazie, login zastrzeżony;
 zmiana `ADMIN_SECRET` wylogowuje). Reset hasła lub usunięcie konta wylogowuje użytkownika. Po 10 błędnych logowaniach w 10 minut
@@ -55,12 +55,12 @@ logowanie na dany login jest blokowane na 5 minut (licznik per login, nie per IP
 ## Limit prób
 
 5 prób na dobę na sesję (ciasteczko `hp_game`) na każdym stoisku (regulamin konkursu §4.2), tabela `booth_plays(session_id, booth_id, date)`; po zmianie doby (Europe/Warsaw) pula wraca.
-Dodatkowe próby idą ponad pulę stoiska i nie wygasają o północy: głos nowy / zarejestrowany +10, faktyczny +20, „post” +5 (raz dziennie na sesję, także po terminie Pucharu).
+Dodatkowe próby idą ponad pulę stoiska i nie wygasają o północy: zgłoszenie nowy / zarejestrowany +10, faktyczny +20, „post” +5 (raz dziennie na sesję, także po końcu zbierania zgłoszeń).
 Sesja jest tylko w ciasteczku (nagłówek `X-Game-Token` i kopia w `localStorage` zostały usunięte); stare ciasteczka nadal działają. Nie ma już `device_tolerance`.
 
 ## Stanowisko „Zajęcia”
 
-Stoisko `zajecia` (`booths.is_lecture=1`, tworzone przy starcie) służy do promocji na wykładach, także przed akcją. Nie ma wolontariusza (kod QR Pucharu: 409,
+Stoisko `zajecia` (`booths.is_lecture=1`, tworzone przy starcie) służy do promocji na wykładach, także przed akcją. Nie ma wolontariusza (kod QR zgłoszenia: 409,
 usunięcie: 409), nie ma go w publicznych wykazach, a gra działa na nim bez ograniczenia datami. Prowadzący otwiera na ekranie sali stały link
 `/ekran/{token}` (QR co minutę, token QR ok. 2-3 min, przepustka 30 min; bez logowania). Link tworzy admin w panelu (sekcja „Stoiska”,
 `POST /api/admin/booths/{id}/screen`); ponowne wygenerowanie unieważnia poprzedni. Ten sam mechanizm działa na każdym stoisku; stare `/zajecia/{token}` przekierowuje na `/ekran/{token}`.
@@ -71,18 +71,22 @@ Wynik 10/10 daje Token Losu na certyfikacie. Zgłoszenia (hasło + certyfikat) i
 Komisja w panelu (sekcja „Weryfikacja Tokenu Losu”) sprawdza token (istnieje, wzór i data, nie był użyty) i oznacza go jako wykorzystany (`POST /api/admin/tokens/{token}/submit`, drugi raz 409; `unsubmit` cofa pomyłkę).
 Po `CONTEST_DEADLINE` ekran 10/10 pokazuje, że zgłoszenia są zamknięte.
 
-## Puchar Dawcy PWr
+## Statystyki akcji i Wskaźnik Zaangażowania
+
+Puchar Dawcy PWr (konkurs wydziałów) został odwołany. Zostały statystyki: zbierane dane są czysto statystyczne, a adresy API `/api/cup/*` zostały bez zmian.
 
 Wolontariusz po weryfikacji wybiera w panelu `/login` kategorię (nowy dawca, zarejestrowany dawca, faktyczny dawca lub „post / story”), klika „Pokaż kod QR” i pokazuje go osobie na jej telefonie.
 Kod (`/potwierdz?t=<id>`) jest **jednorazowy**, nie wygasa z czasem i nie odświeża się: działa do pierwszego zeskanowania. Panel odpytuje `GET /api/volunteer/cup-qr/{id}` i po zeskanowaniu przyciemnia kod (stany: active, scanned, voted, granted, revoked); kolejny kod wymaga ponownego wyboru kategorii. Drugi skan: 410 „Kod został już wykorzystany”. Wystawianie kodów jest zablokowane (409), gdy dziś stanowisko jest poza swoimi datami.
-Skan = `POST /api/cup/claim` (kod zużywany dopiero po sprawdzeniu sesji; sesja dostaje claim na 10 minut), potem `POST /api/cup/vote` z wydziałem i statusem (rok 1–5, szkoła doktorska, pracownik). Jeden głos na sesję (drugi: 409). Kategoria „post” daje od razu +5 prób (raz dziennie), bez głosu.
+Skan = `POST /api/cup/claim` (kod zużywany dopiero po sprawdzeniu sesji; sesja dostaje claim na 10 minut), potem `POST /api/cup/vote` z wydziałem i statusem (rok 1–5, szkoła doktorska, pracownik). Jedno zgłoszenie na sesję (drugie: 409). Kategoria „post” daje od razu +5 prób (raz dziennie), bez zgłoszenia.
 Publiczny ekran `/stoisko/{id}` (kod QR do gry) wymaga zalogowania personelu.
-Ranking `/puchar`: Wskaźnik Zaangażowania `WZ = LD / LS * 100` z dokładnością do 3 miejsc po przecinku (LD = suma trzech równorzędnych kategorii, LS liczba studentów wpisana przez admina, `GET/PUT /api/admin/students`). Klasyfikowane są tylko wydziały z LD >= 10 (poniżej progu bez miejsca). Remis WZ rozstrzyga kolejno: wyższe LD, więcej punktów kategorii „nowy”, wcześniejszy czas ostatniego punktu.
-Wydziały bez LS oraz „Inne” są poza klasyfikacją. Po terminie Pucharu skan kodu głosu, głos i kod QR w panelu zwracają 410 (kategoria „post” działa dalej).
-Oficjalne wyniki: 16 grudnia 2026 (Wigilia Aktywnych Studentów, C-18).
+`/statystyki` (`GET /api/stats/live`): wydziały malejąco wg Wskaźnika Zaangażowania `WZ = LD / LS * 100` (API: procent, 3 miejsca po przecinku, połówki w górę; strona i grafika pokazują tę samą wartość jako „na 1000 studentów”, x10), przy równym WZ wg LD; pod liczbami wydziału jest jego WZ (LD = suma trzech kategorii, LS = liczba studentów wpisana przez admina, `GET/PUT /api/admin/students`). Bez progu i bez miejsc. Wydziały bez LS oraz „Inne” nie mają WZ i są na końcu.
+WZ całej akcji (`overall`) = suma LD wydziałów z LS / suma ich LS. Grafika social (`GET /api/admin/summary`): 3 wydziały z najwyższym WZ i WZ całej akcji (dla dnia: LD z tej doby / LS oraz WZ łączny).
+Po końcu zbierania zgłoszeń (`CUP_DEADLINE`) skan kodu, zgłoszenie i kod QR w panelu zwracają 410 (kategoria „post” działa dalej).
+
+Stoiska w panelu: edycja w formularzu pod wierszem (nazwa, budynek, daty, własne godziny `booths.hours`; puste = wspólne godziny), zerowanie liczników symulatora (próby i trafienia 10/10) jednego stanowiska (`POST /api/admin/booths/{id}/reset-stats`) albo wszystkich (`POST /api/admin/booths/reset-stats`). Zgłoszenia, tokeny trafień i limity prób graczy zostają.
 
 Terminy (czas Europe/Warsaw): `CUP_DEADLINE` (domyślnie 2026-12-11T16:30) i `CONTEST_DEADLINE` (domyślnie 2026-12-13T23:59) można ustawić w `.env`,
-a **w panelu admina** (sekcja „Ustawienia”) wpisać nową datę i godzinę dla obu terminów: „Koniec zliczania punktów Pucharu Dawcy PWr” i „Koniec przyjmowania zgłoszeń do konkursu HLA”.
+a **w panelu admina** (sekcja „Ustawienia”) wpisać nową datę i godzinę dla obu terminów: „Koniec zbierania zgłoszeń do statystyk” i „Koniec przyjmowania zgłoszeń do konkursu HLA”.
 Wartość z panelu (`settings.cup_deadline`, `settings.contest_deadline`) ma pierwszeństwo przed `.env`; puste pole przywraca domyślną. Zmiana działa od razu (bez restartu), także w komunikatach i w `/api/config`.
 Daty wpisane na stałe w treści regulaminów nie zmieniają się automatycznie.
 
@@ -120,7 +124,7 @@ Repozytorium na serwerze nie jest potrzebne, wystarczą `docker-compose.yml` i `
    Zero Trust → Networks → Tunnels → istniejący tunel → Public Hostname → dodaj `helpers-pwr.rupary.pl`
    → usługa `http://localhost:8010`.
 5. Wejdź na `/login` (login `admin`, hasło `ADMIN_SECRET`), **zweryfikuj słownik wydziałów** (seed w `app/seed_dictionary.json` jest tylko
-   punktem wyjścia), dodaj stoiska i konta wolontariuszy, wpisz liczby studentów (stan na 30 listopada 2026, Centrum Kształcenia) do Pucharu Dawcy PWr i sprawdź link do Facebooka w ustawieniach.
+   punktem wyjścia), dodaj stoiska i konta wolontariuszy, wpisz liczby studentów (do Wskaźnika Zaangażowania) i sprawdź link do Facebooka w ustawieniach.
 
 ## Aktualizacja
 

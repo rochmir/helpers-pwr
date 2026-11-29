@@ -195,7 +195,7 @@ def test_graj_page_has_lecture_block_and_limit_texts(client):
 # --- aktualizacja seedu dokumentów ------------------------------------------------
 def test_seed_update_replaces_untouched_v1_only_once(client, monkeypatch):
     conn = db.connect()
-    slug = "regulamin-pucharu"
+    slug = "polityka-prywatnosci"
     title, new_body = legal.split_title((legal.LEGAL_DIR / f"{slug}.md").read_text(encoding="utf-8"))
     old_body = "Stara treść seedu.\n"
     monkeypatch.setitem(legal.PREVIOUS_SEED_SHA256, slug, (hashlib.sha256(old_body.encode()).hexdigest(),))
@@ -235,10 +235,10 @@ def test_documents_contain_new_clauses(client):
     k = client.get("/dokumenty/regulamin-konkursu").text
     assert "ma podstawowy limit 5 prób na dobę na każdym stanowisku osobno." in k
     assert "Limit, o którym mowa w ust. 3, nie obejmuje prób dodatkowych (ust. 4)." in k
-    p = client.get("/dokumenty/regulamin-pucharu").text
-    assert "przyznaje uczestnikowi +10 dodatkowych prób w symulatorze edukacyjnym HLA Match Maker" in p
-    assert "kod jest ważny do momentu zeskanowania" in p and "rok studiów" in p
+    assert "+10 dodatkowych prób za zgłoszenie do statystyk akcji jako nowy lub zarejestrowany dawca" in k
+    assert "Puchar" not in k
     pol = client.get("/dokumenty/polityka-prywatnosci").text
+    assert "Zgłoszenie do statystyk akcji" in pol and "rok studiów 1–5" in pol and "Puchar" not in pol
     assert "hp_game" in pol and "fingerprint" in pol.lower() and "wyłącznie informację o wygenerowaniu jednorazowego kodu QR" in pol
 
 

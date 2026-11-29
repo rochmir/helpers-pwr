@@ -49,12 +49,12 @@ CREATE TABLE IF NOT EXISTS registration_codes(
   status TEXT NOT NULL CHECK(status IN('ACTIVE','USED','EXPIRED')),
   created_at TEXT NOT NULL, used_at TEXT NULL,
   kind TEXT NOT NULL DEFAULT 'potential' CHECK(kind IN ('potential','actual')));
--- Głos w Pucharze Dawcy PWr: wydział, kategoria, rok studiów, stoisko i czas; bez danych osobowych i bez powiązania z sesją.
+-- Zgłoszenie do statystyk akcji: wydział, kategoria, rok studiów, stoisko i czas; bez danych osobowych i bez powiązania z sesją.
 CREATE TABLE IF NOT EXISTS donors_stats(
   id INTEGER PRIMARY KEY AUTOINCREMENT, faculty TEXT NOT NULL, created_at TEXT NOT NULL,
   category TEXT NOT NULL DEFAULT 'nowy' CHECK(category IN ('nowy','zarejestrowany','faktyczny')),
   study_year TEXT NULL, booth_id TEXT NULL);
--- Jednorazowy kod QR wolontariusza (Puchar/post): bez daty ważności, traci ważność po zeskanowaniu albo unieważnieniu.
+-- Jednorazowy kod QR wolontariusza (zgłoszenie/post): bez daty ważności, traci ważność po zeskanowaniu albo unieważnieniu.
 CREATE TABLE IF NOT EXISTS cup_qr_codes(
   id TEXT PRIMARY KEY, booth_id TEXT NOT NULL,
   category TEXT NOT NULL CHECK(category IN ('nowy','zarejestrowany','faktyczny','post')),
@@ -163,6 +163,8 @@ def _migrate(conn: sqlite3.Connection) -> None:
     # link ekranu stoiska /ekran/{token}; NULL = ekran wyłączony
     _add_column(conn, "booths", "screen_token", "TEXT NULL")
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_booths_screen_token ON booths(screen_token) WHERE screen_token IS NOT NULL")
+    # godziny pracy stoiska (tekst, np. „10:00-16:00”); NULL = wspólne godziny z settings.booth_hours
+    _add_column(conn, "booths", "hours", "TEXT NULL")
     # wzór i czas trafienia (anonimowo, bez nicku) + oznaczenie trafień testowych
     _add_column(conn, "genotype_history", "is_test", "INTEGER NOT NULL DEFAULT 0")
     _add_column(conn, "game_sessions", "won_genotype", "TEXT NULL")
@@ -383,7 +385,7 @@ def set_setting(conn: sqlite3.Connection, key: str, value: str) -> None:
 
 
 def get_students(conn: sqlite3.Connection) -> dict:
-    """Liczby studentów wydziałów (LS) do Pucharu Dawcy PWr: ``{source, counts:{kod:int}}``."""
+    """Liczby studentów wydziałów (LS) do Wskaźnika Zaangażowania: ``{source, counts:{kod:int}}``."""
     try:
         d = json.loads(get_setting(conn, "faculty_students", "{}"))
     except ValueError:
@@ -477,7 +479,7 @@ def record_win(conn: sqlite3.Connection, booth_id: str, sid: str | None = None,
 
 
 def category_counts(conn: sqlite3.Connection, booth_id: str | None = None, date: str | None = None) -> dict[str, int]:
-    """Głosy w Pucharze wg kategorii (wszystkie trzy klucze, domyślnie 0); ``date`` = doba Europe/Warsaw."""
+    """Zgłoszenia do statystyk wg kategorii (wszystkie trzy klucze, domyślnie 0); ``date`` = doba Europe/Warsaw."""
     where, args = ["1=1"], []
     if booth_id:
         where.append("booth_id=?"); args.append(booth_id)

@@ -13,7 +13,7 @@ from test_iter3 import roll, set_clock
 
 USED = "Kod został już wykorzystany. Podejdź do stanowiska po nowy kod."
 REVOKED = "Ten kod jest już nieaktualny. Podejdź do stanowiska po nowy kod."
-CLAIM_EXPIRED = "Czas na oddanie głosu minął. Podejdź do stanowiska po nowy kod."
+CLAIM_EXPIRED = "Czas na zgłoszenie minął. Podejdź do stanowiska po nowy kod."
 BAD = "Nieprawidłowy kod QR. Podejdź do stanowiska po nowy kod."
 
 
@@ -295,16 +295,16 @@ def test_deadlines_in_admin_settings(admin, booth, client, other_clients):
     s = admin.get("/api/admin/settings").json()
     assert s["cup_deadline"] == {"value": "2026-12-11T16:30", "default": "2026-12-11T16:30", "custom": False}
     assert s["contest_deadline"]["value"] == "2026-12-13T23:59"
-    # termin Pucharu w przeszłości zamyka głosowanie, termin konkursu zmienia /api/config
+    # termin zgłoszeń w przeszłości zamyka zgłoszenia do statystyk, termin konkursu zmienia /api/config
     r = admin.put("/api/admin/settings", json={"facebook_url": "", "cup_deadline": "2020-01-02T09:05",
                                                "contest_deadline": "2020-01-02T08:00"})
     assert r.status_code == 200 and r.json()["cup_deadline"]["custom"] is True
     assert config.cup_closed() is True
-    assert config.cup_closed_message() == "Zliczanie punktów zakończone 2 stycznia 2020 o 09:05."
+    assert config.cup_closed_message() == "Zbieranie zgłoszeń do statystyk zakończone 2 stycznia 2020 o 09:05."
     assert claim(voter(), "c13", "nowy").status_code == 410
     cfg = client.get("/api/config").json()
     assert cfg["cup_deadline"] == "2020-01-02T08:05:00Z" and cfg["contest_deadline"] == "2020-01-02T07:00:00Z"
-    assert client.get("/api/stats/cup").json()["cup_closed"] is True
+    assert client.get("/api/cup/me").json()["cup_closed"] is True
     # reset przywraca domyślne
     admin.put("/api/admin/settings", json={"facebook_url": "", "cup_deadline": "", "contest_deadline": None})
     assert config.cup_closed() is False
@@ -322,9 +322,9 @@ def test_deadlines_in_admin_settings(admin, booth, client, other_clients):
 
 # --- dokumenty prawne: jednorazowe podniesienie do v3 ------------------------------
 def test_legal_upgrade_v3(client, conn):
-    slug = "regulamin-pucharu"
+    slug = "regulamin-konkursu"
     row = conn.execute("SELECT * FROM legal_documents WHERE slug=?", (slug,)).fetchone()
-    assert row["version"] == 1 and db.get_setting(conn, "legal_seed_version") == "5"   # świeża baza: bez podbicia
+    assert row["version"] == 1 and db.get_setting(conn, "legal_seed_version") == "6"   # świeża baza: bez podbicia
     conn.execute("UPDATE legal_documents SET body_md='Stara treść v2.\n', title='Stary' WHERE slug=?", (slug,))
     conn.execute("DELETE FROM settings WHERE key='legal_seed_version'")
     legal.seed(conn)
@@ -332,13 +332,39 @@ def test_legal_upgrade_v3(client, conn):
     assert new["version"] == 2 and new["body_md"] == row["body_md"] and new["updated_at"] >= row["updated_at"]
     hist = conn.execute("SELECT * FROM legal_document_versions WHERE slug=?", (slug,)).fetchall()
     assert [(h["version"], h["saved_by"], h["body_md"]) for h in hist] == [(1, "system", "Stara treść v2.\n")]
-    assert db.get_setting(conn, "legal_seed_version") == "5"
+    assert db.get_setting(conn, "legal_seed_version") == "6"
     legal.seed(conn)   # drugi raz nic nie zmienia
     assert tuple(conn.execute("SELECT * FROM legal_documents WHERE slug=?", (slug,)).fetchone()) == tuple(new)
     # późniejsza edycja admina nie jest nadpisywana
     conn.execute("UPDATE legal_documents SET body_md='Edycja admina.\n' WHERE slug=?", (slug,))
     legal.seed(conn)
     assert conn.execute("SELECT body_md FROM legal_documents WHERE slug=?", (slug,)).fetchone()[0] == "Edycja admina.\n"
+
+
+def test_retired_cup_regulations(client, conn, admin):
+    """v6: regulamin Pucharu (Puchar odwołany) nie jest seedowany; w starej bazie zostaje ukryty, chroniony przed
+    usunięciem (historia wersji), a stary link prowadzi do /statystyki."""
+    slug = "regulamin-pucharu"
+    assert conn.execute("SELECT 1 FROM legal_documents WHERE slug=?", (slug,)).fetchone() is None
+    r = client.get(f"/dokumenty/{slug}", follow_redirects=False)
+    assert r.status_code == 301 and r.headers["location"] == "/statystyki"
+    # baza sprzed v6: dokument opublikowany, flaga seedu 5
+    conn.execute("INSERT INTO legal_documents(slug,title,body_md,published,sort,version,created_at,updated_at) "
+                 "VALUES(?,?,?,?,?,?,?,?)", (slug, "Regulamin Pucharu", "Stara treść.", 1, 2, 3,
+                                             "2026-11-01T10:00:00Z", "2026-11-01T10:00:00Z"))
+    db.set_setting(conn, "legal_seed_version", "5")
+    assert client.get(f"/dokumenty/{slug}").status_code == 200
+    legal.seed(conn)
+    row = conn.execute("SELECT * FROM legal_documents WHERE slug=?", (slug,)).fetchone()
+    assert (row["published"], row["version"], row["body_md"]) == (0, 3, "Stara treść.")
+    assert db.get_setting(conn, "legal_seed_version") == "6"
+    assert slug not in [d["slug"] for d in client.get("/api/legal").json()["documents"]]
+    r = client.get(f"/dokumenty/{slug}", follow_redirects=False)
+    assert r.status_code == 301 and r.headers["location"] == "/statystyki"
+    item = next(x for x in admin.get("/api/admin/legal").json() if x["slug"] == slug)
+    assert item["protected"] is True and item["base"] is False and item["published"] is False
+    assert admin.delete(f"/api/admin/legal/{slug}", headers={"Content-Type": "application/json"}).status_code == 409
+    assert conn.execute("SELECT 1 FROM legal_documents WHERE slug=?", (slug,)).fetchone() is not None
 
 
 # --- migracja z bazy sprzed v3 ------------------------------------------------------
@@ -403,10 +429,11 @@ def test_dictionary_has_study_years(client):
 
 
 def test_pages_have_no_potwierdz_links_and_no_fingerprint(client):
-    for url in ("/", "/graj", "/puchar", "/statystyki", "/login", "/dokumenty"):
+    for url in ("/", "/graj", "/statystyki", "/login", "/dokumenty"):
         text = client.get(url).text
         assert 'href="/potwierdz"' not in text, url
         assert "fingerprint.js" not in text, url
     assert client.get("/static/fingerprint.js").status_code == 404
     page = client.get("/potwierdz").text
-    assert "Głos w Pucharze Dawcy PWr" in page and 'id="study-year"' in page
+    assert "trafi do statystyk akcji. Zgłaszasz się raz." in page and 'id="study-year"' in page and "Puchar" not in page
+    assert 'href="/dokumenty/regulamin-konkursu"' in page and 'href="/dokumenty/polityka-prywatnosci"' in page
