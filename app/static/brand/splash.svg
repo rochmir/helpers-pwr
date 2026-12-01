@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Warstwa_1" xmlns="http://www.w3.org/2000/svg" version="1.1" xmlns:xlink="http://www.w3.org/1999/xlink" width="600" height="800" viewBox="0 0 600 800">
+  <!-- Generator: Adobe Illustrator 30.8.2, SVG Export Plug-In . SVG Version: 2.1.4 Build 7)  -->
+  <defs>
+    <linearGradient id="splash_red_gradient" x1="119.9" y1="560" x2="600" y2="560" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f0281e"/>
+      <stop offset="1" stop-color="#d0001a"/>
+    </linearGradient>
+  </defs>
+  <path id="main_x5F_blob" d="M120,800c-2-60,25-142,85-150s85,28,130,22,20-97,57-157,73-30,118-50,2-57,15-90,40-50,75-55v480H120Z" fill="url(#splash_red_gradient)"/>
+  <path id="inner_x5F_wave" d="M310,800c8-45,30-75,75-90s70-20,100-35,25-65,45-110,42-63,70-70v305h-290Z" fill="#b5000f"/>
+  <path id="highlight_x5F_line" d="M140,782c-2-44,20-107,72-114s90,26,130,20,33-106,65-161,71-25,110-46c41-19,11-61,25-99,10-22,24-34,42-38" fill="none" stroke="#ff6b5e" stroke-linecap="round" stroke-width="4"/>
+  <path id="droplet_x5F_1" d="M165,625c-10.5-9.3-9.4-18.2-16.4-23.5s-12.6-4.5-15.6-.5-2.2,9.6,4.8,14.9c7,5.3,15.4,1.6,27.2,9.1Z" fill="#e2001a"/>
+  <path id="droplet_x5F_2" d="M122,628c-7.8-3.2-8.8-8.7-13.8-10.3s-8.1,0-9,2.9.6,6,5.6,7.6,9-2.2,17.2-.2Z" fill="#e2001a"/>
+  <path id="droplet_x5F_3" d="M348,520c-8.4-8.5-6.7-16.2-12.4-21.1s-10.5-4.3-13.4-1-2.7,8.3,3,13.2,13.1,1.9,22.8,8.9Z" fill="#e2001a"/>
+  <path id="droplet_x5F_4" d="M382,456c-2.2-6.7,1-10.5-.8-14.5-1.8-4.1-4.7-5-7.2-3.9s-3.8,3.9-2,7.9,6.7,4.3,10,10.5Z" fill="#e2001a"/>
+  <path id="droplet_x5F_5" d="M496,344c-7.3-10.3-4-18.2-9.1-24.3s-10.3-6.4-13.9-3.4-4.3,8.2.8,14.3c5.1,6.1,13.4,4.4,22.2,13.4Z" fill="#e2001a"/>
+</svg>

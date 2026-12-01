@@ -1,14 +1,20 @@
-// Certyfikaty i grafiki rysowane na canvasie w tozsamosci DKMS / Helpers' Generation.
+// Certyfikaty i grafiki rysowane na canvasie w stylu plakatow akcji „DKMS x Studenci”.
 // Wszystkie grafiki (gracz 10/10, dawca, dawca faktyczny, wynik gry, social) korzystaja z jednej ramki drawFrame
-// (tlo z lagodnym wzorem, naglowek z logotypami, pasek partnerow, czerwony pas) i jednego ukladu tresci:
-// lista blokow (tytul, akcent, tekst...) ustawiana pionowo na srodku obszaru miedzy naglowkiem a paskiem.
+// (blekitne tlo, kremowe karty z twardym cieniem: napis akcji, tresc z czerwona fala w rogu, logotypy) i jednego
+// ukladu tresci: lista blokow (tytul, akcent, tekst...) ustawiana pionowo na srodku karty tresci.
 // Prywatnosc: imiona/ksywki sa uzywane wylacznie w canvasie, nigdy nie trafiaja na serwer.
 
 import { h, icon, facultyLabel, formatWarsaw, getConfig } from './common.js';
 
 export const FONT_FAMILY = "'Inter', system-ui, sans-serif";
+// odręczny krój nagłówków jak na plakatach akcji „DKMS x Studenci” (Caveat Brush, SIL OFL, z polskimi znakami)
+const HAND_FAMILY = "'Caveat Brush', 'Inter', system-ui, sans-serif";
 
-const C = { red: '#E2001A', black: '#000000', dark: '#282832', grey: '#666666', light: '#D9D9D9', bg: '#F4F4F9', pink: '#F9CCD1' };
+// paleta plakatów akcji: błękitne tło, kremowe karty z twardym cieniem, czerwone odręczne nagłówki
+const C = {
+  red: '#E2001A', black: '#1F1F1F', dark: '#2B2B2B', grey: '#4A4A4A', light: '#E4DED3',
+  sky: '#9CC3E0', skyText: '#5B8DB8', card: '#FFF9F1', shadow: '#5B6B7A', xGrey: '#4A4A4A',
+};
 const FONT_DIR = '/static/fonts/';
 const FONT_SUBSETS = {
   'latin-ext': 'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF',
@@ -31,6 +37,12 @@ export function ensureFonts() {
             document.fonts.add(face);
           })());
         }
+        jobs.push((async () => {
+          const face = new FontFace('Caveat Brush', 'url(' + FONT_DIR + 'caveat-brush-' + subset + '-400-normal.woff2)',
+            { weight: '400', style: 'normal', unicodeRange });
+          await face.load();
+          document.fonts.add(face);
+        })());
       }
       // brak pliku albo wolna sieć = font systemowy; nie czekamy dłużej niż 3 s, żeby grafika zawsze powstała
       const timeout = new Promise((resolve) => setTimeout(resolve, 3000));
@@ -42,11 +54,11 @@ export function ensureFonts() {
 
 // ---------- logotypy ----------
 
+// ratio to tylko zapas: właściwe proporcje bierzemy z wymiarów wczytanego pliku (logo nie może być zniekształcone)
 const LOGO_FILES = {
-  dkms: { url: '/static/brand/dkms-logo.svg', ratio: 132 / 40 },
-  pwr: { url: '/static/brand/logoPWr_PL_poziom_wDwa_kolor_v1.png', ratio: 1181 / 512 },
-  hgWhite: { url: '/static/brand/helpers-generation-logo-white.svg', ratio: 777.54 / 264.69 }, // na czerwonym pasie
+  pwr: { url: '/static/brand/logoPWr_PL_poziom_wDwa_kolor_v1.png', ratio: 882 / 313 },
   ss: { url: '/static/brand/samorzad-studencki.svg', ratio: 221.3 / 60.9 },
+  splash: { url: '/static/brand/splash.svg', ratio: 600 / 800 }, // dekoracja: czerwona fala w rogu karty
 };
 const logoCache = {};
 
@@ -67,17 +79,18 @@ function loadLogo(key) {
   if (!logoCache[key]) {
     logoCache[key] = (async () => {
       const img = await loadImage(LOGO_FILES[key].url);
-      return img ? { img, ratio: LOGO_FILES[key].ratio } : null; // brak logo = pomijamy
+      if (!img) return null; // brak logo = pomijamy
+      const w = img.naturalWidth || img.width;
+      const hh = img.naturalHeight || img.height;
+      return { img, ratio: w && hh ? w / hh : LOGO_FILES[key].ratio };
     })();
   }
   return logoCache[key];
 }
 
 async function loadLogos() {
-  const [dkms, pwr, hgWhite, ss] = await Promise.all(
-    ['dkms', 'pwr', 'hgWhite', 'ss'].map(loadLogo),
-  );
-  return { dkms, pwr, hgWhite, ss };
+  const [pwr, ss, splash] = await Promise.all(['pwr', 'ss', 'splash'].map(loadLogo));
+  return { pwr, ss, splash };
 }
 
 function drawLogo(ctx, logo, x, y, height, align = 'left') {
@@ -154,6 +167,8 @@ async function loadPartners() {
 }
 
 // ---------- ramka wspolna dla wszystkich grafik ----------
+// Styl plakatów akcji „DKMS x Studenci”: błękitne tło, kremowe karty z zaokrąglonymi rogami i twardym cieniem
+// w prawo-w dół, u góry karta z napisem DKMS x Studenci, na dole karta z logotypami, w środku karta z treścią.
 
 const SHAPE_COLORS = ['#2c5a82', '#e2001a', '#30783e', '#ffb500']; // jak w grze (style.css: --shape-0..3)
 
@@ -184,127 +199,129 @@ function drawShape(ctx, idx, cx, cy, r) {
   ctx.fill();
 }
 
-/** Lagodny wzor tla: kafel z ksztaltami gry powtarzany na calym obrazie, alfa 0,06 (nie obniza czytelnosci tekstu). */
-function drawPattern(ctx, W, H) {
-  const step = 132;
-  ctx.save();
-  ctx.globalAlpha = 0.06;
-  for (let row = 0, y = 40; y < H + step; row++, y += step) {
-    for (let col = 0, x = (row % 2) * (step / 2); x < W + step; col++, x += step) {
-      drawShape(ctx, (col + row * 2) % 4, x, y, 24);
-    }
-  }
-  ctx.restore();
+const FRAME = { margin: 44, gap: 30, radius: 30, shadow: 11 };
+
+/** Kremowa karta z twardym cieniem (bez rozmycia), jak na plakatach. */
+function drawCard(ctx, x, y, w, hh) {
+  ctx.fillStyle = C.shadow;
+  ctx.beginPath();
+  roundRectPath(ctx, x + FRAME.shadow, y + FRAME.shadow, w, hh, FRAME.radius);
+  ctx.fill();
+  ctx.fillStyle = C.card;
+  ctx.beginPath();
+  roundRectPath(ctx, x, y, w, hh, FRAME.radius);
+  ctx.fill();
 }
 
-/** Naglowek: czerwony akcent + logotypy DKMS (lewo), PWr (srodek) i Samorzadu Studenckiego (prawo). Zwraca y pod naglowkiem. */
-function drawHeader(ctx, W, logos) {
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, W, HEADER_H + 2);
-  ctx.fillStyle = C.red;
-  ctx.fillRect(0, 0, W, 22);
-  drawLogo(ctx, logos.dkms, 64, 76, 72, 'left');
-  const dkmsEnd = 64 + (logos.dkms ? 72 * logos.dkms.ratio : 0);
-  const ssStart = W - 64 - (logos.ss ? 64 * logos.ss.ratio : 0);
-  if (logos.ss) drawLogo(ctx, logos.ss, W - 64, 80, 64, 'right');
-  if (logos.pwr) drawLogo(ctx, logos.pwr, (dkmsEnd + ssStart) / 2 - (64 * logos.pwr.ratio) / 2, 80, 64);
-  ctx.fillStyle = C.light;
-  ctx.fillRect(64, HEADER_H, W - 128, 2);
-  return HEADER_H + 2;
-}
-
-const HEADER_H = 190;
-
-/** Wordmark tekstowy "Helpers' Generation" (gdy brak pliku logo). Wysrodkowany w x. */
-function drawWordmark(ctx, x, y, px) {
-  const a = "Helpers' ";
-  const b = 'Generation';
+/** Napis akcji „DKMS x Studenci” (DKMS czerwony, x szary, Studenci błękitny), wyśrodkowany w karcie. */
+function drawCampaignWordmark(ctx, cx, cy, px) {
+  const parts = [['DKMS', C.red], [' x ', C.xGrey], ['Studenci', C.sky]];
   ctx.save();
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '600 ' + px + 'px ' + FONT_FAMILY;
-  const wa = ctx.measureText(a).width;
   ctx.font = '800 ' + px + 'px ' + FONT_FAMILY;
-  const wb = ctx.measureText(b).width;
-  const x0 = x - (wa + wb) / 2;
-  ctx.font = '600 ' + px + 'px ' + FONT_FAMILY;
-  ctx.fillText(a, x0, y);
-  ctx.font = '800 ' + px + 'px ' + FONT_FAMILY;
-  ctx.fillText(b, x0 + wa, y);
+  const total = parts.reduce((a, [t]) => a + ctx.measureText(t).width, 0);
+  let x = cx - total / 2;
+  for (const [t, color] of parts) {
+    ctx.fillStyle = color;
+    ctx.fillText(t, x, cy + px * 0.36);
+    x += ctx.measureText(t).width;
+  }
   ctx.restore();
 }
 
-/** Dolny czerwony pas z bialym logo Helpers' Generation i podpisem. Zwraca y gornej krawedzi pasa. */
-function drawFooterBand(ctx, W, H, bandH, logos, dateText) {
-  const top = H - bandH;
-  ctx.fillStyle = C.red;
-  ctx.fillRect(0, top, W, bandH);
-  const px = Math.round(bandH * 0.26);
-  if (logos && logos.hgWhite) {
-    const logoH = Math.round(bandH * 0.35);
-    drawLogo(ctx, logos.hgWhite, W / 2 - (logoH * logos.hgWhite.ratio) / 2, top + Math.round(bandH * 0.1), logoH);
-  } else {
-    drawWordmark(ctx, W / 2, top + bandH * 0.4 + px * 0.35, px);
-  }
-  ctx.fillStyle = '#ffffff';
-  ctx.textAlign = 'center';
-  ctx.font = '400 ' + Math.round(px * 0.55) + 'px ' + FONT_FAMILY;
-  ctx.fillText('Politechnika Wrocławska' + (dateText ? '  ·  ' + dateText : ''), W / 2, top + bandH * 0.4 + px * 0.35 + px * 0.95);
-  return top;
+/** Dzieli logotypy na rzędy (1 albo 2), tak by żadne nie było zbyt małe. Element: {img, ratio, scale?}. */
+function logoRows(items, w, rowH) {
+  const gap = 56;
+  const maxW = w - 96;
+  const baseH = rowH * 0.62; // jak w drawLogoRow
+  const widthOf = (row) => row.reduce((a, p) => a + baseH * (p.scale || 1) * p.ratio, 0) + gap * (row.length - 1);
+  if (items.length < 4 || widthOf(items) * 0.7 <= maxW) return [items];
+  const half = Math.ceil(items.length / 2);
+  return [items.slice(0, half), items.slice(half)];
 }
 
-/** Pasek partnerow nad czerwonym pasem; loga skalowane tak, by zmiescily sie w szerokosci i wysokosci. Zwraca jego wysokosc. */
-function partnersBarHeight(partners, H) {
-  if (!partners.length) return 0;
-  return H < 1200 ? 120 : 150;
-}
-
-function drawPartnersBar(ctx, W, bottom, barH, partners) {
-  const top = bottom - barH;
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, top, W, barH);
-  ctx.fillStyle = C.light;
-  ctx.fillRect(64, top, W - 128, 2);
-  ctx.fillStyle = C.grey;
-  ctx.textAlign = 'center';
-  ctx.font = '600 ' + Math.round(barH * 0.15) + 'px ' + FONT_FAMILY;
-  ctx.fillText('Partnerzy', W / 2, top + barH * 0.27);
-  const gap = 48;
-  const maxW = W - 160;
-  const maxH = Math.round(barH * 0.46);
-  let k = 1;
-  const widthAt = (kk) => partners.reduce((a, p) => a + maxH * kk * p.ratio, 0) + gap * kk * (partners.length - 1);
-  if (widthAt(1) > maxW) k = maxW / widthAt(1);
-  let x = (W - widthAt(k)) / 2;
-  const y0 = top + barH * 0.4;
-  const boxH = barH * 0.52;
-  for (const p of partners) {
-    let hh = maxH * k;
-    let ww = hh * p.ratio;
-    if (hh > boxH) { hh = boxH; ww = hh * p.ratio; }
+/** Rysuje jeden rząd logotypów wyśrodkowany w pasie [top, top+rowH]; skala zmniejsza się, gdy nie mieszczą się w szerokości. */
+function drawLogoRow(ctx, row, x0, top, w, rowH) {
+  if (!row.length) return;
+  const gap = 56;
+  const maxW = w - 96;
+  const baseH = rowH * 0.62;
+  const widthAt = (k) => row.reduce((a, p) => a + baseH * k * (p.scale || 1) * p.ratio, 0) + gap * k * (row.length - 1);
+  const k = widthAt(1) > maxW ? maxW / widthAt(1) : 1;
+  let x = x0 + (w - widthAt(k)) / 2;
+  for (const p of row) {
+    const lh = baseH * k * (p.scale || 1);
+    const lw = lh * p.ratio;
     try {
-      ctx.drawImage(p.img, x, y0 + (boxH - hh) / 2, ww, hh);
-    } catch (e) { console.error('Nie udało się narysować logo partnera', e); }
-    x += maxH * k * p.ratio + gap * k;
+      ctx.drawImage(p.img, x, top + (rowH - lh) / 2, lw, lh);
+    } catch (e) { console.error('Nie udało się narysować logo', e); }
+    x += lw + gap * k;
   }
 }
 
-/** Rysuje cala ramke (tlo, wzor, naglowek, pasek partnerow, czerwony pas); zwraca obszar tresci {top, bottom}. */
-export function drawFrame(canvas, { logos, partners = [], bandH = 230, dateText = '' }) {
+/** Czerwona fala w prawym dolnym rogu karty treści (splash.svg), przycięta do zaokrąglonej karty. */
+function drawSplash(ctx, splash, x, y, w, hh) {
+  if (!splash) return 0;
+  const sw = Math.round(Math.min(w * 0.2, hh * 0.24));
+  const sh = Math.round(sw / splash.ratio);
+  ctx.save();
+  ctx.beginPath();
+  roundRectPath(ctx, x, y, w, hh, FRAME.radius);
+  ctx.clip();
+  try {
+    ctx.drawImage(splash.img, x + w - sw, y + hh - sh, sw, sh);
+  } catch (e) { console.error('Nie udało się narysować dekoracji', e); }
+  ctx.restore();
+  return sw;
+}
+
+/** Rysuje cala ramke (tlo, karty, napis akcji, logotypy, podpis); zwraca obszar tresci {top, bottom}. */
+export function drawFrame(canvas, { logos, partners = [], dateText = '' }) {
   const W = canvas.width;
   const H = canvas.height;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#ffffff';
+  const { margin: M, gap: G } = FRAME;
+  const small = H < 1200;
+  ctx.fillStyle = C.sky;
   ctx.fillRect(0, 0, W, H);
-  drawPattern(ctx, W, H);
-  const top = drawHeader(ctx, W, logos);
-  const bandTop = drawFooterBand(ctx, W, H, bandH, logos, dateText);
-  const barH = partnersBarHeight(partners, H);
-  if (barH) drawPartnersBar(ctx, W, bandTop, barH, partners);
+  const cw = W - 2 * M - FRAME.shadow;
+
+  // górna karta: DKMS x Studenci
+  const headH = small ? 112 : 140;
+  drawCard(ctx, M, M, cw, headH);
+  drawCampaignWordmark(ctx, M + cw / 2, M + headH / 2, small ? 68 : 86);
+
+  // dolna karta: logo Politechniki (większe), Samorządu i wszystkich partnerów z /api/partners (1 lub 2 rzędy)
+  const logoItems = [logos.pwr && { ...logos.pwr, scale: 1.25 }, logos.ss, ...partners].filter(Boolean);
+  const rowH = small ? 104 : 128;
+  const rows = logoItems.length ? logoRows(logoItems, cw, rowH) : [];
+  const footPad = small ? 10 : 14;
+  const footH = rows.length ? rows.length * rowH + 2 * footPad : 0;
+  const footTop = H - M - FRAME.shadow - footH;
+  if (footH) {
+    drawCard(ctx, M, footTop, cw, footH);
+    rows.forEach((row, i) => drawLogoRow(ctx, row, M, footTop + footPad + i * rowH, cw, rowH));
+  }
+
+  // środkowa karta z treścią i dekoracją
+  const mainTop = M + headH + G;
+  const mainBottom = footH ? footTop - G : H - M - FRAME.shadow;
+  drawCard(ctx, M, mainTop, cw, mainBottom - mainTop);
+  const sw = drawSplash(ctx, logos.splash, M, mainTop, cw, mainBottom - mainTop);
+
+  // podpis akcji na dole karty treści, wyśrodkowany w miejscu wolnym od fali
+  const capW = cw - 64 - sw * 0.9;
+  const caption = "Helpers' Generation  ·  Politechnika Wrocławska" + (dateText ? '  ·  ' + dateText : '');
+  ctx.fillStyle = C.grey;
+  ctx.textAlign = 'center';
+  let capPx = small ? 24 : 28;
+  do { ctx.font = '600 ' + capPx + 'px ' + FONT_FAMILY; capPx -= 1; } while (capPx > 16 && ctx.measureText(caption).width > capW);
+  ctx.fillText(caption, M + 32 + capW / 2, mainBottom - (small ? 30 : 40));
+
   ctx.fillStyle = C.black;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  return { top, bottom: bandTop - barH };
+  return { top: mainTop + 10, bottom: mainBottom - (small ? 60 : 80) };
 }
 
 // ---------- uklad tresci (bloki) ----------
@@ -347,14 +364,13 @@ const LINE_H = 1.25;
  * Ustawia bloki pionowo (jedna skala s) od startY. Zwraca y konca. dry=true tylko mierzy.
  * Bloki: {t:'title'|'hero'|'text'|'label'|'fit'|'genotype'|'rule'|'gap', ...}; mt = odstep nad blokiem (px przy s=1).
  */
-function layoutBlocks(ctx, W, blocks, s, startY, dry) {
-  const maxW = W - 160;
+function layoutBlocks(ctx, W, blocks, s, startY, dry, cx = W / 2, maxW = W - 160) {
   let y = startY;
   for (const b of blocks) {
     y += (b.mt || 0) * s;
     if (b.t === 'gap') continue;
     if (b.t === 'rule') {
-      if (!dry) { ctx.fillStyle = C.red; ctx.fillRect(W / 2 - 60 * s, y, 120 * s, 8 * s); }
+      if (!dry) { ctx.fillStyle = C.sky; ctx.beginPath(); roundRectPath(ctx, cx - 70 * s, y, 140 * s, 8 * s, 4 * s); ctx.fill(); }
       y += 8 * s;
       continue;
     }
@@ -362,50 +378,75 @@ function layoutBlocks(ctx, W, blocks, s, startY, dry) {
       const cellMax = Math.round(84 * s);
       const n = b.value.length;
       const cell = Math.min(cellMax, Math.floor((maxW - 10 * (n - 1)) / n));
-      if (!dry) drawGenotypeRow(ctx, b.value, W, y, maxW, cellMax);
+      if (!dry) drawGenotypeRow(ctx, b.value, cx * 2, y, maxW, cellMax);
       y += cell;
       continue;
     }
-    const weight = b.weight || (b.t === 'title' || b.t === 'hero' ? '800' : b.t === 'label' ? '600' : '400');
-    let px = Math.round((b.size || 40) * s);
+    // tytuły i wyróżnienia odręcznym krojem (jak na plakatach); tokeny i reszta Interem
+    const hand = b.font ? b.font === 'hand' : (b.t === 'title' || b.t === 'hero');
+    const family = hand ? HAND_FAMILY : FONT_FAMILY;
+    const weight = hand ? '400' : (b.weight || (b.t === 'title' || b.t === 'hero' ? '800' : b.t === 'label' ? '600' : '400'));
+    const text = b.t === 'title' || b.t === 'label' ? String(b.text).toLocaleUpperCase('pl-PL') : b.text;
+    const spacing = b.t === 'label' ? 0.14 : 0; // rozstrzelone wersaliki etykiet (em)
+    let px = Math.round((b.size || 40) * s * (hand ? 1.15 : 1));
+    const setFont = () => {
+      ctx.font = weight + ' ' + px + 'px ' + family;
+      if ('letterSpacing' in ctx) ctx.letterSpacing = spacing ? Math.round(px * spacing) + 'px' : '0px';
+    };
     const wMax = b.narrow ? maxW - 80 : maxW;
     if (b.t === 'hero' || b.t === 'fit' || b.t === 'title') {
       // pojedyncza linia, o ile sie da: zmniejsz font do minimum (28 px), potem zawijaj
-      const floor = Math.max(28, Math.round(px * 0.55));
+      // tytuł jak na plakatach: lepiej duży w 2-3 liniach niż drobny w jednej
+      const floor = Math.max(28, Math.round(px * (b.t === 'title' ? 0.8 : 0.55)));
       while (px > floor) {
-        ctx.font = weight + ' ' + px + 'px ' + FONT_FAMILY;
-        if (ctx.measureText(b.text).width <= wMax) break;
+        setFont();
+        if (ctx.measureText(text).width <= wMax) break;
         px -= 2;
       }
     }
-    ctx.font = weight + ' ' + px + 'px ' + FONT_FAMILY;
-    const lh = Math.round(px * LINE_H);
-    const lines = wrapLines(ctx, b.text, wMax);
+    setFont();
+    const lh = Math.round(px * (hand ? 1.08 : LINE_H));
+    const lines = wrapLines(ctx, text, wMax);
     if (!dry) {
-      ctx.fillStyle = b.color || (b.t === 'label' ? C.grey : b.t === 'text' ? C.dark : C.black);
-      lines.forEach((l, i) => ctx.fillText(l, W / 2, y + i * lh + (lh - px) / 2 + px * 0.8));
+      ctx.fillStyle = b.color || (b.t === 'title' ? C.red : b.t === 'label' ? C.skyText : b.t === 'text' ? C.dark : C.black);
+      // letterSpacing dodaje odstęp także za ostatnią literą: przesuń o połowę, żeby środek się zgadzał
+      const dx = spacing ? Math.round(px * spacing) / 2 : 0;
+      lines.forEach((l, i) => ctx.fillText(l, cx + dx, y + i * lh + (lh - px) / 2 + px * 0.8));
     }
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
     y += lines.length * lh;
   }
   return y;
 }
 
-/** Rysuje grafike: ramka + bloki wysrodkowane w pionie (skala maleje, az tresc sie zmiesci). */
-async function drawGraphic(canvas, blocks, { logos, partners, bandH = 230, dateText = '', sMax = 1 }) {
+/** Rysuje grafike: ramka + bloki wysrodkowane w pionie (skala maleje, az tresc sie zmiesci).
+ *  blocks moze byc lista kolumn (tablica tablic blokow): kolumny obok siebie, kazda wysrodkowana w pionie. */
+async function drawGraphic(canvas, blocks, { logos, partners, dateText = '', sMax = 1 }) {
   const ctx = canvas.getContext('2d');
-  const area = drawFrame(canvas, { logos, partners, bandH, dateText });
+  const W = canvas.width;
+  const area = drawFrame(canvas, { logos, partners, dateText });
   const avail = area.bottom - area.top;
-  const margin = 56;
-  let s = sMax;
-  let used = layoutBlocks(ctx, canvas.width, blocks, s, 0, true);
-  while (used > avail - 2 * margin && s > 0.4) {
-    s = Math.max(0.4, s - 0.03);
-    used = layoutBlocks(ctx, canvas.width, blocks, s, 0, true);
-  }
-  const startY = area.top + Math.max(margin, (avail - used) / 2);
+  const margin = canvas.height < 1600 ? 24 : 56;
+  const cols = Array.isArray(blocks[0]) ? blocks : [blocks];
+  const colGap = 40;
+  const colW = (W - 160 - colGap * (cols.length - 1)) / cols.length;
+  const geo = cols.map((_, i) => ({ cx: 80 + colW / 2 + i * (colW + colGap), maxW: cols.length > 1 ? colW : W - 160 }));
+  // każda kolumna ma własną skalę: maleje, aż jej treść się zmieści
+  const fitted = cols.map((c, i) => {
+    let s = sMax;
+    let used = layoutBlocks(ctx, W, c, s, 0, true, geo[i].cx, geo[i].maxW);
+    while (used > avail - 2 * margin && s > 0.4) {
+      s = Math.max(0.4, s - 0.03);
+      used = layoutBlocks(ctx, W, c, s, 0, true, geo[i].cx, geo[i].maxW);
+    }
+    return { s, used };
+  });
   ctx.textAlign = 'center';
-  layoutBlocks(ctx, canvas.width, blocks, s, startY, false);
-  return { top: area.top, bottom: area.bottom, startY, endY: startY + used, scale: s };
+  cols.forEach((c, i) => {
+    const startY = area.top + Math.max(margin, (avail - fitted[i].used) / 2);
+    layoutBlocks(ctx, W, c, fitted[i].s, startY, false, geo[i].cx, geo[i].maxW);
+  });
+  return { top: area.top, bottom: area.bottom, scale: Math.min(...fitted.map((f) => f.s)) };
 }
 
 async function prepare() {
@@ -432,12 +473,12 @@ export async function renderPlayerCert({ nick, genotype, wonAt, token, boothName
   const blocks = [
     { t: 'title', text: 'Genotyp 10/10!', size: 124 },
     { t: 'rule', mt: 30 },
-    { t: 'label', text: 'Gratulacje', size: 46, mt: 40, color: C.black },
+    { t: 'label', text: 'Gratulacje', size: 40, mt: 40 },
   ];
   if (name) blocks.push({ t: 'hero', text: name, size: 92, color: C.red, mt: 8 });
   if (token) {
     blocks.push({ t: 'label', text: 'Token Losu', size: 34, mt: 44 });
-    blocks.push({ t: 'hero', text: token, size: 92, color: C.red, mt: 4, weight: '800' });
+    blocks.push({ t: 'hero', text: token, size: 92, color: C.red, mt: 4, weight: '800', font: 'sans' });
   }
   if (genotype) {
     blocks.push({ t: 'label', text: 'Twój wzór', size: 34, mt: 40 });
@@ -491,7 +532,7 @@ export async function renderResultCert({ nick, best, boothName, date } = {}) {
   const canvas = makeCanvas(1080, 1920);
   const name = (nick || '').trim();
   const blocks = [
-    { t: 'title', text: 'Mój wynik w HLA Match Maker', size: 84 },
+    { t: 'title', text: 'Mój wynik\nw HLA Match Maker', size: 96 },
     { t: 'rule', mt: 30 },
   ];
   if (name) blocks.push({ t: 'hero', text: name, size: 84, color: C.black, mt: 40 });
@@ -514,44 +555,64 @@ export const SOCIAL_FORMATS = {
   '1:1': { width: 1080, height: 1080 },
 };
 
-function socialBlocks(sm) {
+/** Bloki podsumowania. compact (4:5): mniej linii, żeby tekst został duży i czytelny w poście.
+ *  square (1:1): dwie kolumny, lewa z liczbą zgłoszeń i wskaźnikiem, prawa z wydziałami i symulatorem. */
+function socialBlocks(sm, compact, square = false) {
+  if (square) compact = false;
+  const sep = square ? '\n' : ' · '; // w wąskiej kolumnie łamiemy w tych miejscach
+  const k = compact ? 0.92 : 1;
   const title = sm.scope === 'day' && sm.date ? dateLong(sm.date + 'T12:00:00') : 'Podsumowanie akcji';
   const blocks = [
-    { t: 'title', text: title, size: 64 },
-    { t: 'rule', mt: 24 },
-    { t: 'hero', text: Number.isFinite(sm.registered) ? String(sm.registered) : 'Brak danych', size: 170, color: C.red, mt: 20 },
-    { t: 'text', text: sm.scope === 'day' ? 'osób zgłoszonych tego dnia' : 'osób zgłoszonych w akcji', size: 38, weight: '600', color: C.dark, mt: 0 },
+    { t: 'title', text: title, size: 78 * k },
+    { t: 'hero', text: Number.isFinite(sm.registered) ? String(sm.registered) : 'Brak danych', size: (compact ? 150 : 210), color: C.red, mt: compact ? 6 : 20 },
+    { t: 'text', text: sm.scope === 'day' ? 'osób zgłoszonych tego dnia' : 'osób zgłoszonych w akcji', size: 46 * k, weight: '600', color: C.dark, mt: 0 },
   ];
   if (sm.scope === 'day' && Number.isFinite(sm.registered_total)) {
-    blocks.push({ t: 'text', text: 'łącznie w akcji: ' + sm.registered_total, size: 34, mt: 8 });
+    blocks.push({ t: 'text', text: 'łącznie w akcji: ' + sm.registered_total, size: 40 * k, color: C.grey, mt: 6 });
   }
   // WZ z API w procentach; na grafice „na 1000 studentów” (x10, ta sama wartość)
-  const pct = (v) => fmtNum((Math.round(v * 1000) / 100).toFixed(2)) + ' na 1000 stud.';
-  blocks.push({ t: 'text', text: 'Wskaźnik Zaangażowania', size: 46, weight: '800', color: C.black, mt: 56 });
+  const num = (v) => fmtNum((Math.round(v * 1000) / 100).toFixed(2));
+  const pct = (v) => num(v) + ' na 1000 stud.';
+  blocks.push({ t: 'text', text: 'Wskaźnik Zaangażowania', size: 62 * k, font: 'hand', color: C.red, mt: compact ? 34 : 56 });
   if (sm.scope === 'day') {
     const parts = [];
-    if (Number.isFinite(sm.wz)) parts.push(pct(sm.wz) + ' tego dnia');
-    if (Number.isFinite(sm.wz_total)) parts.push(pct(sm.wz_total) + ' łącznie');
-    if (parts.length) blocks.push({ t: 'text', text: 'Cała akcja: ' + parts.join(' · '), size: 34, color: C.dark, mt: 8 });
+    if (Number.isFinite(sm.wz)) parts.push(num(sm.wz) + ' tego dnia');
+    if (Number.isFinite(sm.wz_total)) parts.push(num(sm.wz_total) + ' łącznie');
+    if (parts.length) blocks.push({ t: square ? 'text' : 'fit', text: parts.join(sep) + (square ? '\n' : ' ') + '(na 1000 stud.)', size: 40 * k, weight: '600', color: C.dark, mt: 6 });
   } else if (Number.isFinite(sm.wz)) {
-    blocks.push({ t: 'text', text: 'Cała akcja: ' + pct(sm.wz), size: 34, color: C.dark, mt: 8 });
+    blocks.push({ t: 'fit', text: 'Cała akcja: ' + pct(sm.wz), size: 40 * k, weight: '600', color: C.dark, mt: 6 });
   }
+  const split = blocks.length; // 1:1: lewa kolumna kończy się na wskaźniku, prawa to wydziały i symulator
   const top = Array.isArray(sm.top) ? sm.top.slice(0, 3) : [];
   if (top.length) {
     top.forEach((p, i) => {
-      blocks.push({ t: 'fit', text: (i + 1) + '. ' + (p.name ? facultyLabel(p) : p.code), size: 38, mt: i ? 18 : 16 });
-      blocks.push({ t: 'text', text: (Number.isFinite(p.wz) ? 'WZ: ' + pct(p.wz) + ' (osób: ' + p.count + ')' : 'osób: ' + p.count), size: 32, color: C.grey, mt: 0 });
+      const name = (i + 1) + '. ' + (p.name ? facultyLabel(p) : p.code);
+      const stat = Number.isFinite(p.wz) ? 'WZ ' + num(p.wz) + ' · osób: ' + p.count : 'osób: ' + p.count;
+      if (compact) {
+        blocks.push({ t: 'fit', text: name + '  (' + stat + ')', size: 40, mt: i ? 8 : 18 });
+      } else {
+        blocks.push({ t: 'fit', text: name, size: 46, weight: '600', color: C.black, mt: i ? 22 : 20 });
+        blocks.push({ t: 'text', text: stat, size: 38, color: C.grey, mt: 0 });
+      }
     });
   } else {
-    blocks.push({ t: 'text', text: 'Brak danych', size: 38, mt: 16 });
+    blocks.push({ t: 'text', text: 'Brak danych', size: 42, mt: 16 });
   }
-  blocks.push({ t: 'text', text: 'Symulator HLA', size: 46, weight: '800', color: C.black, mt: 56 });
+  blocks.push({ t: 'text', text: 'Symulator HLA', size: 62 * k, font: 'hand', color: C.red, mt: compact ? 34 : 56 });
   const g = sm.game;
   if (g) {
-    blocks.push({ t: 'text', text: 'Uczestników: ' + g.players + ', prób: ' + g.rolls, size: 38, mt: 14 });
-    blocks.push({ t: 'text', text: 'Trafień 10/10: ' + g.matches, size: 38, mt: 4 });
+    if (compact) {
+      blocks.push({ t: 'fit', text: 'Uczestników: ' + g.players + ' · prób: ' + g.rolls + ' · 10/10: ' + g.matches, size: 42, mt: 8 });
+    } else {
+      blocks.push({ t: 'text', text: 'Uczestników: ' + g.players + sep + 'prób: ' + g.rolls, size: 46, mt: 10 });
+      blocks.push({ t: 'text', text: 'Trafień 10/10: ' + g.matches, size: 46, weight: '600', color: C.black, mt: 4 });
+    }
   } else {
-    blocks.push({ t: 'text', text: 'Brak danych', size: 38, mt: 14 });
+    blocks.push({ t: 'text', text: 'Brak danych', size: 42, mt: 14 });
+  }
+  if (square) {
+    const right = [{ t: 'text', text: 'Najaktywniejsze wydziały', size: 62, font: 'hand', color: C.red }, ...blocks.slice(split)];
+    return [blocks.slice(0, split), right];
   }
   return blocks;
 }
@@ -560,7 +621,7 @@ export async function renderSocial(summary, format = '9:16') {
   const ctxs = await prepare();
   const f = SOCIAL_FORMATS[format] || SOCIAL_FORMATS['9:16'];
   const canvas = makeCanvas(f.width, f.height);
-  await drawGraphic(canvas, socialBlocks(summary || {}), { ...ctxs, bandH: f.height < 1200 ? 150 : 200, dateText: '' });
+  await drawGraphic(canvas, socialBlocks(summary || {}, f.height < 1600, f.height <= f.width), { ...ctxs, dateText: '' });
   return canvas;
 }
 
