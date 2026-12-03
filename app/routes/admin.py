@@ -502,6 +502,17 @@ def put_students(body: StudentsIn, _: dict = Depends(auth.require_admin), conn: 
 
 
 # --- zgłoszenia do statystyk ---------------------------------------------------
+@router.get("/votes")
+def list_votes(limit: int = 50, _: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
+    """Najnowsze zgłoszenia do statystyk (do usuwania pomyłek) i łączna liczba."""
+    rows = conn.execute("SELECT d.id, d.faculty, d.category, d.study_year, d.created_at, b.name AS booth_name "
+                        "FROM donors_stats d LEFT JOIN booths b ON b.id=d.booth_id ORDER BY d.id DESC LIMIT ?",
+                        (max(1, min(limit, 5000)),))
+    labels = dict(config.STUDY_YEARS)
+    return {"total": conn.execute("SELECT COUNT(*) FROM donors_stats").fetchone()[0],
+            "votes": [dict(r) | {"status_label": labels.get(r["study_year"], r["study_year"])} for r in rows]}
+
+
 @router.delete("/votes/{vote_id}")
 def delete_vote(vote_id: int, _: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
     """Usuwa pomyłkowe zgłoszenie do statystyk (wiersz donors_stats)."""

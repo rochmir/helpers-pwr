@@ -526,3 +526,11 @@ def test_admin_volunteer_me_without_booth(admin, booth):
     assert r.status_code == 200 and r.json()["booth"] is None and r.json()["role"] == "admin"
     r = admin.get("/api/volunteer/me?booth_id=c13")
     assert r.json()["booth"]["id"] == "c13"
+
+
+def test_admin_list_votes(admin, booth, other_clients):
+    vote_new(booth, faculty="W4N")
+    vote_new(booth, faculty="W13")
+    r = admin.get("/api/admin/votes?limit=1").json()
+    assert r["total"] == 2 and [v["faculty"] for v in r["votes"]] == ["W13"] and r["votes"][0]["booth_name"] == "Budynek C-13"
+    assert volunteer(other_clients).get("/api/admin/votes").status_code == 403

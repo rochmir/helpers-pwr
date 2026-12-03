@@ -272,6 +272,22 @@
       </form>
     </section>
 
+    <section id="votes-section" class="card">
+      <h2>Zgłoszenia do statystyk</h2>
+      <details class="help"><summary><i class="ti ti-help-circle" aria-hidden="true"></i> Pomoc</summary><p class="hint">Najnowsze na górze. Usunięcie od razu zmienia statystyki i nie da się go cofnąć. Student, którego zgłoszenie usuniesz, nie wyśle go ponownie z tej samej przeglądarki i zachowuje dodatkowe próby.</p></details>
+      <p class="status-line" id="votes-count">-</p>
+      <div class="table-wrap">
+      <table class="table" id="votes-table">
+        <thead><tr><th>Data i godzina</th><th>Wydział</th><th>Rodzaj</th><th>Status</th><th>Stoisko</th><th>Akcje</th></tr></thead>
+        <tbody id="votes-body"></tbody>
+      </table>
+      </div>
+      <div class="copy-row">
+        <button class="btn btn-small" id="votes-refresh" type="button"><i class="ti ti-refresh" aria-hidden="true"></i> Odśwież</button>
+        <button class="btn btn-small" id="votes-more" type="button" hidden>Pokaż starsze</button>
+      </div>
+    </section>
+
     <section id="wins-section" class="card">
       <h2>Trafienia 10/10</h2>
       <p class="status-line" id="wins-count">-</p>

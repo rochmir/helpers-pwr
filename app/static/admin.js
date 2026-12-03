@@ -18,7 +18,7 @@ async function guard(fn, target = msg) {
 /** Wczytuje wszystkie sekcje admina (wywolywane raz po zalogowaniu administratora). */
 export async function initAdmin() {
   await Promise.all([loadBooths(), loadVolunteers(), loadDictionary(), loadDays(), refreshTestStatus(),
-    loadHours(), loadDefaultPassword(), loadWins(), loadPartners(), loadSettings(), loadLegal()]);
+    loadHours(), loadDefaultPassword(), loadVotes(), loadWins(), loadPartners(), loadSettings(), loadLegal()]);
 }
 
 async function loadHours() {
@@ -352,6 +352,39 @@ $('#vol-body').addEventListener('click', async (ev) => {
     }
     await loadVolunteers();
   });
+});
+
+let votesLimit = 50;
+const VOTE_KINDS = { nowy: 'Nowy dawca', zarejestrowany: 'Zarejestrowany', faktyczny: 'Faktyczny' };
+
+async function loadVotes() {
+  await guard(async () => {
+    const r = await api('GET', '/api/admin/votes?limit=' + votesLimit);
+    const body = $('#votes-body');
+    body.textContent = '';
+    $('#votes-count').textContent = 'Zgłoszeń: ' + r.total + (r.votes.length < r.total ? ' (widać ' + r.votes.length + ' najnowszych)' : '');
+    $('#votes-more').hidden = r.votes.length >= r.total || votesLimit >= 5000;
+    for (const v of r.votes) {
+      const label = formatDateTime(v.created_at) + ', ' + v.faculty + ', ' + (VOTE_KINDS[v.category] || v.category);
+      body.append(h('tr', {},
+        h('td', {}, formatDateTime(v.created_at)), h('td', {}, v.faculty), h('td', {}, VOTE_KINDS[v.category] || v.category),
+        h('td', {}, v.status_label || '-'), h('td', {}, v.booth_name || '-'),
+        h('td', { class: 'actions' }, h('button', { class: 'btn btn-small btn-danger', type: 'button', 'data-vote': v.id, 'data-label': label }, icon('ti-trash'), 'Usuń'))));
+    }
+  });
+}
+
+$('#votes-refresh').addEventListener('click', loadVotes);
+$('#votes-more').addEventListener('click', () => { votesLimit = Math.min(votesLimit * 4, 5000); loadVotes(); });
+$('#votes-body').addEventListener('click', async (ev) => {
+  const btn = ev.target.closest('button[data-vote]');
+  if (!btn || !confirm('Usunąć zgłoszenie: ' + btn.dataset.label + '? Tej operacji nie można cofnąć.')) return;
+  btn.disabled = true;
+  await guard(async () => {
+    await api('DELETE', '/api/admin/votes/' + btn.dataset.vote);
+    setMessage(msg, 'Zgłoszenie usunięte.', 'ok');
+  });
+  await Promise.all([loadVotes(), loadBooths()]);
 });
 
 async function loadDefaultPassword() {

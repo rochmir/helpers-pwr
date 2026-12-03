@@ -26,7 +26,7 @@ function wireAdminNav() {
   const slug = (sec) => sec.id.replace(/-section$/, '');
   const panel = $('#panel');
   const side = $('#admin-side');
-  const ICONS = { infopack: 'ti-info-circle', stoisko: 'ti-user-heart', booths: 'ti-building-store', volunteers: 'ti-users', dictionary: 'ti-book', students: 'ti-school', wins: 'ti-trophy', token: 'ti-ticket', legal: 'ti-file-text', partners: 'ti-heart-handshake', settings: 'ti-settings', preview: 'ti-photo', tests: 'ti-flask' };
+  const ICONS = { votes: 'ti-list-check', infopack: 'ti-info-circle', stoisko: 'ti-user-heart', booths: 'ti-building-store', volunteers: 'ti-users', dictionary: 'ti-book', students: 'ti-school', wins: 'ti-trophy', token: 'ti-ticket', legal: 'ti-file-text', partners: 'ti-heart-handshake', settings: 'ti-settings', preview: 'ti-photo', tests: 'ti-flask' };
   const addItem = (value, label) => {
     sel.append(h('option', { value }, label));
     side.append(h('button', { type: 'button', class: 'side-item', 'data-section': value }, h('i', { class: 'ti ' + (ICONS[value] || 'ti-point'), 'aria-hidden': 'true' }), label));
