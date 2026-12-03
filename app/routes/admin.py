@@ -152,7 +152,7 @@ def delete_booth(booth_id: str, _: dict = Depends(auth.require_admin), conn: sql
         if booth is None:
             raise HTTPException(404, "Nie ma takiego stoiska.")
         if booth["is_lecture"]:
-            raise HTTPException(409, "Stanowiska Zajęcia nie można usunąć.")
+            raise HTTPException(409, "Stanowiska Prezentacja nie można usunąć.")
         used = conn.execute("SELECT (SELECT COUNT(*) FROM donors_stats WHERE booth_id=?) + "
                             "(SELECT COUNT(*) FROM registration_codes WHERE booth_id=?) + "
                             "(SELECT COUNT(*) FROM promo_codes WHERE booth_id=?)", (booth_id, booth_id, booth_id)).fetchone()[0]
@@ -194,8 +194,9 @@ def reset_genotype(booth_id: str, _: dict = Depends(auth.require_admin), conn: s
     return {"genotype": g}
 
 
-def _screen_view(token: str | None) -> dict:
-    return {"url": f"{config.public_url()}/ekran/{token}" if token else None}
+def _screen_view(booth_id: str, token: str | None) -> dict:
+    prefix = "prezentacja" if booth_id == db.LECTURE_BOOTH_ID else "ekran"
+    return {"url": f"{config.public_url()}/{prefix}/{token}" if token else None}
 
 
 @router.get("/booths/{booth_id}/screen")
@@ -204,7 +205,7 @@ def get_booth_screen(booth_id: str, _: dict = Depends(auth.require_admin), conn:
     row = conn.execute("SELECT screen_token FROM booths WHERE id=?", (booth_id,)).fetchone()
     if row is None:
         raise HTTPException(404, "Nie ma takiego stoiska.")
-    return _screen_view(row["screen_token"])
+    return _screen_view(booth_id, row["screen_token"])
 
 
 @router.post("/booths/{booth_id}/screen")
@@ -226,7 +227,26 @@ def rotate_booth_screen(booth_id: str, _: dict = Depends(auth.require_admin), co
         else:
             token = secrets.token_urlsafe(16)
         conn.execute("UPDATE booths SET screen_token=? WHERE id=?", (token, booth_id))
-    return _screen_view(token)
+    return _screen_view(booth_id, token)
+
+
+def _play_link_view(key: str) -> dict:
+    path = f"/graj?stoisko={db.LECTURE_BOOTH_ID}&k={key}" if key else None
+    return {"url": config.public_url() + path if path else None, "path": path}
+
+
+@router.get("/presentation-play-link")
+def get_play_link(_: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
+    """Stały link prosto do gry Prezentacji (bez kodu QR zmienianego co minutę), albo null."""
+    return _play_link_view(db.get_setting(conn, db.PLAY_KEY_SETTING))
+
+
+@router.post("/presentation-play-link")
+def rotate_play_link(_: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
+    """Tworzy albo wymienia stały link do gry; poprzedni przestaje działać (linki ekranu zostają)."""
+    key = secrets.token_urlsafe(16)
+    db.set_setting(conn, db.PLAY_KEY_SETTING, key)
+    return _play_link_view(key)
 
 
 @router.get("/booth-hours")
@@ -258,8 +278,9 @@ def _check_role(role: str) -> None:
 
 @router.get("/volunteers")
 def list_volunteers(_: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
-    return [{"login": r["login"], "role": r["role"], "created_at": r["created_at"]}
-            for r in conn.execute("SELECT login, role, created_at FROM volunteers ORDER BY login")]
+    return [{"login": r["login"], "role": r["role"], "created_at": r["created_at"], "from_list": bool(r["from_list"]),
+             "must_change": bool(r["must_change"]), "last_login": r["last_login"]}
+            for r in conn.execute("SELECT * FROM volunteers ORDER BY login")]
 
 
 @router.post("/volunteers", status_code=201)
@@ -286,6 +307,10 @@ def set_volunteer_role(login: str, body: RoleIn, _: dict = Depends(auth.require_
     _check_role(body.role)
     login = login.strip().lower()
     with db.tx(conn):
+        # hasło startowe znają wszyscy wolontariusze, więc nie może otwierać konta administratora
+        if body.role == "admin" and conn.execute("SELECT 1 FROM volunteers WHERE login=? AND must_change=1",
+                                                 (login,)).fetchone():
+            raise HTTPException(409, "To konto ma jeszcze hasło startowe. Rangę nadaj po pierwszym logowaniu.")
         if conn.execute("UPDATE volunteers SET role=? WHERE login=?", (body.role, login)).rowcount == 0:
             raise HTTPException(404, "Nie ma takiego konta.")
     return {"login": login, "role": body.role}
@@ -299,7 +324,7 @@ def reset_volunteer_password(login: str, body: PasswordIn, _: dict = Depends(aut
     with db.tx(conn):
         if conn.execute("SELECT 1 FROM volunteers WHERE login=?", (login,)).fetchone() is None:
             raise HTTPException(404, "Nie ma takiego konta.")
-        conn.execute("UPDATE volunteers SET password_hash=? WHERE login=?", (db.hasher.hash(password), login))
+        conn.execute("UPDATE volunteers SET password_hash=?, must_change=0 WHERE login=?", (db.hasher.hash(password), login))
     return {"login": login, "password": password}
 
 

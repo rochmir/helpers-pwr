@@ -5,6 +5,7 @@ import { spinReels, buildReels, showReels, prefersReducedMotion, confetti } from
 const params = new URLSearchParams(location.search);
 const boothId = params.get('stoisko');
 const qrToken = params.get('t');
+const playKey = params.get('k'); // staly link do gry (Prezentacja)
 const msg = $('#game-msg');
 const machine = $('#machine');
 const playerEl = $('#player-genotype');
@@ -153,7 +154,7 @@ function showEnd(best) {
   bestOverall = Math.max(bestOverall, best);
   updateRewards();
   if (onLecture) {
-    setResult('Wykorzystałeś wszystkie próby na Zajęciach.', 'Zapraszamy na nasze stanowiska. Podejdź do jednego z nich, tam masz kolejne 5 prób.', 'end');
+    setResult('Wykorzystałeś wszystkie próby na Prezentacji.', 'Zapraszamy na nasze stanowiska. Podejdź do jednego z nich, tam masz kolejne 5 prób.', 'end');
   } else {
     const title = best > 0 ? 'Twój najlepszy wynik dziś: ' + best + '/10' : 'To już koniec prób na tym stanowisku.';
     setResult(title, 'Limit prób na tym stanowisku na dziś wykorzystany. Zagraj na innym stanowisku albo wróć jutro.', 'end');
@@ -192,9 +193,9 @@ function enterPlay(me, problem) {
 
 /** Zapisuje przepustke na stoisko (token z kodu QR + zgoda) i usuwa token z paska adresu. */
 async function useQrToken() {
-  if (!qrToken) return null;
+  if (!qrToken && !playKey) return null;
   try {
-    await api('POST', '/api/game/enter', { booth_id: boothId, t: qrToken, consent: true });
+    await api('POST', '/api/game/enter', { booth_id: boothId, t: qrToken || '', k: playKey || '', consent: true });
     return null;
   } catch (e) {
     return e.status === 403 ? (e.detail || 'Ten kod QR wygasł. Zeskanuj ponownie kod ze stoiska.') : (e.detail || e.message);
@@ -206,7 +207,7 @@ async function useQrToken() {
 /** Wejscie do gry po zgodzie: przepustka z kodu QR, potem stan sesji. me0 = stan sesji znany wczesniej. */
 async function proceed(me0) {
   const problem = await useQrToken();
-  const me = qrToken ? await api('GET', '/api/game/me') : me0;
+  const me = qrToken || playKey ? await api('GET', '/api/game/me') : me0;
   enterPlay(me, problem);
 }
 
@@ -379,9 +380,9 @@ async function init() {
       : e.detail, 'error');
     return;
   }
-  if (b.is_lecture) {
+  onLecture = !!b.is_lecture;
+  if (b.is_lecture && !playKey) { // staly link prowadzi prosto do gry
     // Zajęcia: najpierw opis akcji i stanowisk, losowanie dopiero po przycisku na dole.
-    onLecture = true;
     showLecture();
     $('#lecture-go-btn').addEventListener('click', () => {
       show('lecture-section', false);

@@ -13,8 +13,9 @@ from .game import booth_open
 router = APIRouter(prefix="/api/volunteer")
 
 
-def _cup_info() -> dict:
-    return {"cup_closed": config.cup_closed(), "cup_closed_message": config.cup_closed_message(),
+def _cup_info(staff: dict) -> dict:
+    # admina nie obowiązuje termin zgłoszeń
+    return {"cup_closed": staff["role"] != "admin" and config.cup_closed(), "cup_closed_message": config.cup_closed_message(),
             "cup_deadline": config.iso(config.cup_deadline())}
 
 
@@ -25,7 +26,7 @@ def me(booth_id: str | None = None, staff: dict = Depends(auth.require_volunteer
         # Admin bez wybranego stoiska: pusty widok, frontend pokaże wybór.
         return {"role": "admin", "booth": None, "registered_count": 0, "registered_nowy": 0,
                 "registered_zarejestrowany": 0, "registered_faktyczny": 0, "matches_count": 0, "rolls_count": 0,
-                **_cup_info()}
+                **_cup_info(staff)}
     bid = auth.resolve_booth(staff, booth_id)
     booth = conn.execute("SELECT * FROM booths WHERE id=?", (bid,)).fetchone()
     if booth is None:
@@ -34,7 +35,7 @@ def me(booth_id: str | None = None, staff: dict = Depends(auth.require_volunteer
     return {"role": staff["role"], "booth": {"id": booth["id"], "name": booth["name"]},
             "registered_count": sum(counts.values()),
             **{f"registered_{k}": v for k, v in counts.items()},
-            "matches_count": booth["matches_count"], "rolls_count": booth["rolls_count"], **_cup_info()}
+            "matches_count": booth["matches_count"], "rolls_count": booth["rolls_count"], **_cup_info(staff)}
 
 
 class CupQrIn(BaseModel):
@@ -64,10 +65,11 @@ def cup_qr(body: CupQrIn, staff: dict = Depends(auth.require_volunteer), conn: s
     if booth is None:
         raise HTTPException(404, "Nie ma takiego stoiska.")
     if booth["is_lecture"]:
-        raise HTTPException(409, "Na stanowisku Zajęcia nie ma wolontariusza, więc nie wystawia się tam kodów QR.")
-    if body.category != "post" and config.cup_closed():
+        raise HTTPException(409, "Na stanowisku Prezentacja nie ma wolontariusza, więc nie wystawia się tam kodów QR.")
+    admin = staff["role"] == "admin"  # bez limitów czasowych: termin zgłoszeń i daty stanowiska
+    if not admin and body.category != "post" and config.cup_closed():
         raise HTTPException(410, config.cup_closed_message())
-    if not booth_open(booth):
+    if not admin and not booth_open(booth):
         raise HTTPException(409, "Stanowisko dziś nie działa (poza datami stoiska), więc nie wystawia się tam kodów QR.")
     code, now = secrets.token_urlsafe(16), config.now_iso()
     with db.tx(conn):

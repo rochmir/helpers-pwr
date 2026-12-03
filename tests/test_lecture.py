@@ -16,7 +16,7 @@ def screen_token(admin, booth_id="zajecia"):
 # --- wykazy -----------------------------------------------------------------------
 def test_lecture_booth_exists_and_is_hidden_from_public_lists(admin, booth, client):
     rows = {b["id"]: b for b in admin.get("/api/admin/booths").json()}
-    assert rows["zajecia"]["is_lecture"] is True and rows["zajecia"]["name"] == "Zajęcia" and rows[booth]["is_lecture"] is False
+    assert rows["zajecia"]["is_lecture"] is True and rows["zajecia"]["name"] == "Prezentacja" and rows[booth]["is_lecture"] is False
     assert [b["id"] for b in client.get("/api/booths").json()] == [booth]
     assert [b["name"] for b in client.get("/api/booths/public").json()["booths"]] == ["Budynek C-13"]
     assert [b["id"] for b in client.get("/api/stats/live").json()["booths"]] == [booth]
@@ -48,7 +48,7 @@ def test_lecture_booth_ignores_booth_dates(admin, client):
 # --- ekran bez logowania ----------------------------------------------------------
 def test_screen_with_good_token_works_without_login(admin, other_clients):
     token = screen_token(admin)
-    assert admin.get("/api/admin/booths/zajecia/screen").json()["url"] == f"{config.public_url()}/ekran/{token}"
+    assert admin.get("/api/admin/booths/zajecia/screen").json()["url"] == f"{config.public_url()}/prezentacja/{token}"
     guest = other_clients()
     page = guest.get(f"/ekran/{token}")
     assert page.status_code == 200 and "booth-name" in page.text

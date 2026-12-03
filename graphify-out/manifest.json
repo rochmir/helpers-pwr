@@ -12,9 +12,9 @@
     "semantic_hash": ""
   },
   "app/auth.py": {
-    "mtime": 1795435877.401126,
-    "seen": 1795518819.5780056,
-    "ast_hash": "5c9b7d1387652269570d32c934478470",
+    "mtime": 1796318082.796491,
+    "seen": 1796319004.0902438,
+    "ast_hash": "28b13c350d422a113c108bf304379aeb",
     "semantic_hash": ""
   },
   "app/config.py": {
@@ -24,9 +24,9 @@
     "semantic_hash": ""
   },
   "app/db.py": {
-    "mtime": 1795955659.0987782,
-    "seen": 1795956781.9941545,
-    "ast_hash": "c678f73113a9bba79f7242ff581c61b0",
+    "mtime": 1796318083.0347755,
+    "seen": 1796319004.0902438,
+    "ast_hash": "da6323147e4b0959b00883bc296c61d4",
     "semantic_hash": ""
   },
   "app/game.py": {
@@ -42,9 +42,9 @@
     "semantic_hash": ""
   },
   "app/main.py": {
-    "mtime": 1795955634.5139263,
-    "seen": 1795956781.9941545,
-    "ast_hash": "9d3a4b3f6efafcdddea2924e8f964801",
+    "mtime": 1796318082.9655952,
+    "seen": 1796319004.0902438,
+    "ast_hash": "18492b46eb217cc3a4ba225fb8bc7048",
     "semantic_hash": ""
   },
   "app/pages.py": {
@@ -66,9 +66,9 @@
     "semantic_hash": ""
   },
   "app/routes/admin.py": {
-    "mtime": 1795956212.814436,
-    "seen": 1795956781.9941545,
-    "ast_hash": "2333a3d60b14adb6553ba1a0167fb7fc",
+    "mtime": 1796318978.0323544,
+    "seen": 1796319004.0902438,
+    "ast_hash": "a2c71bb03be68a2aaf3062b6c784a601",
     "semantic_hash": ""
   },
   "app/routes/admin_test.py": {
@@ -78,15 +78,15 @@
     "semantic_hash": ""
   },
   "app/routes/cup.py": {
-    "mtime": 1795955649.819841,
-    "seen": 1795956781.9941545,
-    "ast_hash": "547845cf18308d44ea03f84401256a31",
+    "mtime": 1796318083.2528796,
+    "seen": 1796319004.0902438,
+    "ast_hash": "5b892bc4b24d8818868dba150e758341",
     "semantic_hash": ""
   },
   "app/routes/game.py": {
-    "mtime": 1795518297.163787,
-    "seen": 1795518819.5780056,
-    "ast_hash": "07429de8ad0ad6832cf3d76c098ae3aa",
+    "mtime": 1796318083.0113757,
+    "seen": 1796319004.0902438,
+    "ast_hash": "437168d435acc9fb7c5a4188c5195a87",
     "semantic_hash": ""
   },
   "app/routes/legal.py": {
@@ -96,9 +96,9 @@
     "semantic_hash": ""
   },
   "app/routes/login.py": {
-    "mtime": 1793971666.2432396,
-    "seen": 1795518819.5780056,
-    "ast_hash": "cb1655013557c29da82297e16da88a92",
+    "mtime": 1796318082.8456008,
+    "seen": 1796319004.0902438,
+    "ast_hash": "95508d0cf7ba40aff7ca61564312da0f",
     "semantic_hash": ""
   },
   "app/routes/misc.py": {
@@ -120,9 +120,9 @@
     "semantic_hash": ""
   },
   "app/routes/volunteer.py": {
-    "mtime": 1795955649.8214068,
-    "seen": 1795956781.9941545,
-    "ast_hash": "bcb6f6b125b8baeb4d50dc589e858bce",
+    "mtime": 1796318083.1773174,
+    "seen": 1796319004.0902438,
+    "ast_hash": "8f238ff7d7d29c0ff8c8687996bc26fa",
     "semantic_hash": ""
   },
   "app/seed_dictionary.json": {
@@ -138,15 +138,15 @@
     "semantic_hash": ""
   },
   "app/static/admin.js": {
-    "mtime": 1795956218.861382,
-    "seen": 1795956781.9941545,
-    "ast_hash": "7beb7faed2140d8cfb2f75306dff81f6",
+    "mtime": 1796318978.0342677,
+    "seen": 1796319004.0902438,
+    "ast_hash": "4b598c92370771348e1275f1c5e85307",
     "semantic_hash": ""
   },
   "app/static/cert.js": {
-    "mtime": 1795956349.6430304,
-    "seen": 1795956781.9941545,
-    "ast_hash": "fd3f79f69d5d2997420b5f941e747434",
+    "mtime": 1796122120.6274612,
+    "seen": 1796317311.0003257,
+    "ast_hash": "97ccda42a03699242f97b08e7b802143",
     "semantic_hash": ""
   },
   "app/static/common.js": {
@@ -156,21 +156,21 @@
     "semantic_hash": ""
   },
   "app/static/graj.js": {
-    "mtime": 1795955672.9410267,
-    "seen": 1795956781.9941545,
-    "ast_hash": "6924c3234bf60fdb8d2830ea40e2782f",
+    "mtime": 1796318091.3254433,
+    "seen": 1796319004.0902438,
+    "ast_hash": "2ffbbe24b9a812a6bc1d6c8d4efae214",
     "semantic_hash": ""
   },
   "app/static/index.js": {
-    "mtime": 1795956212.8094237,
-    "seen": 1795956781.9941545,
-    "ast_hash": "92f8f430daddd313cc5670b3d20b1d11",
+    "mtime": 1796318143.0644825,
+    "seen": 1796319004.0902438,
+    "ast_hash": "ff806c23a048386dc27aabcd83ec403d",
     "semantic_hash": ""
   },
   "app/static/login.js": {
-    "mtime": 1795955793.8572693,
-    "seen": 1795956781.9941545,
-    "ast_hash": "73f1fdb9c9b3dadf27d185e575b60330",
+    "mtime": 1796318769.8088484,
+    "seen": 1796319004.0902438,
+    "ast_hash": "c560f020fbf243ffc02f80bd51eb63e9",
     "semantic_hash": ""
   },
   "app/static/potwierdz.js": {
@@ -192,9 +192,9 @@
     "semantic_hash": ""
   },
   "app/static/stoisko.js": {
-    "mtime": 1795518297.1632886,
-    "seen": 1795518819.5780056,
-    "ast_hash": "f3acc33c9b5bf6301549438617d87a6c",
+    "mtime": 1796318083.2554262,
+    "seen": 1796319004.0902438,
+    "ast_hash": "b718fcb23647f83a8c2c87165d75a20a",
     "semantic_hash": ""
   },
   "app/static/wolontariusz.js": {
@@ -246,9 +246,9 @@
     "semantic_hash": ""
   },
   "tests/test_api.py": {
-    "mtime": 1795956381.0040545,
-    "seen": 1795956781.9941545,
-    "ast_hash": "53fb486b35e5839d8168488d8572466f",
+    "mtime": 1796318490.128259,
+    "seen": 1796319004.0902438,
+    "ast_hash": "672648d4a985a48c1a0b9d4b7568446b",
     "semantic_hash": ""
   },
   "tests/test_game_logic.py": {
@@ -258,39 +258,39 @@
     "semantic_hash": ""
   },
   "tests/test_iter3.py": {
-    "mtime": 1795956381.0626616,
-    "seen": 1795956781.9941545,
-    "ast_hash": "01b2ed24815e1c349522d92addea8704",
+    "mtime": 1796318374.7538526,
+    "seen": 1796319004.0902438,
+    "ast_hash": "a5944249d7bbf9fd1dd33e9ee236f8f2",
     "semantic_hash": ""
   },
   "tests/test_iter4.py": {
-    "mtime": 1795956650.250374,
-    "seen": 1795956781.9941545,
-    "ast_hash": "89f9ac5a0d870cc93793ba2520e4b865",
+    "mtime": 1796318374.7548525,
+    "seen": 1796319004.0902438,
+    "ast_hash": "8bcec55d254a59517143379ba382f052",
     "semantic_hash": ""
   },
   "tests/test_iter7.py": {
-    "mtime": 1795956497.3645453,
-    "seen": 1795956781.9941545,
-    "ast_hash": "3cbf23575b5b59b3e7d8f44741bd7793",
+    "mtime": 1796318374.787573,
+    "seen": 1796319004.0902438,
+    "ast_hash": "9700940a70808238a099ba9c17cf03db",
     "semantic_hash": ""
   },
   "tests/test_lecture.py": {
-    "mtime": 1795956420.5812342,
-    "seen": 1795956781.9941545,
-    "ast_hash": "6119d6f295d46765daa529371e14ed14",
+    "mtime": 1796318083.2714233,
+    "seen": 1796319004.0902438,
+    "ast_hash": "7b2bcaf21fc0a5bfd0825dfbeadc4fb5",
     "semantic_hash": ""
   },
   "tests/test_v3.py": {
-    "mtime": 1795956497.404172,
-    "seen": 1795956781.9941545,
-    "ast_hash": "8d14df9c7e5978a9ac948b1a2bd6a504",
+    "mtime": 1796318374.8045435,
+    "seen": 1796319004.0902438,
+    "ast_hash": "eaf81c1cbc6eccccb3504e5200de4786",
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1795956349.6459665,
-    "seen": 1795956781.9941545,
-    "ast_hash": "0b7e863b799bc25d840015c610ea5d1d",
+    "mtime": 1796318490.4483483,
+    "seen": 1796319004.0902438,
+    "ast_hash": "9f8c1c15d41f87562649ca26b020be83",
     "semantic_hash": ""
   },
   "app/legal/polityka-prywatnosci.md": {
@@ -324,9 +324,9 @@
     "semantic_hash": ""
   },
   "app/static/fonts/README.txt": {
-    "mtime": 1793966446.0756218,
-    "seen": 1795518819.5785034,
-    "ast_hash": "c966b1c9a2b0a93f1362c1fa2977a4ea",
+    "mtime": 1796121552.371922,
+    "seen": 1796317311.0003257,
+    "ast_hash": "30a1908d4be020c3edfd02f26eaa9473",
     "semantic_hash": ""
   },
   "app/static/graj.html": {
@@ -336,15 +336,15 @@
     "semantic_hash": ""
   },
   "app/static/index.html": {
-    "mtime": 1795956212.819433,
-    "seen": 1795956781.9941545,
-    "ast_hash": "11d07fbf0276e93f02540dfccf475eff",
+    "mtime": 1796318143.063478,
+    "seen": 1796319004.0902438,
+    "ast_hash": "76da2affc45ed038150eb3ea3591ac32",
     "semantic_hash": ""
   },
   "app/static/login.html": {
-    "mtime": 1795956349.6444657,
-    "seen": 1795956781.9941545,
-    "ast_hash": "314c24f36fcfca12440f4da458b47b11",
+    "mtime": 1796318769.6679535,
+    "seen": 1796319004.0902438,
+    "ast_hash": "e71f7df095ab297c190719f2cc0db32c",
     "semantic_hash": ""
   },
   "app/static/potwierdz.html": {
@@ -435,6 +435,48 @@
     "mtime": 1795637683.051107,
     "seen": 1795956781.9941545,
     "ast_hash": "98e692070554e28618311c36090ea9f9",
+    "semantic_hash": ""
+  },
+  "app/static/fonts/CAVEAT-BRUSH-LICENSE.txt": {
+    "mtime": 1796121420.5241458,
+    "seen": 1796317311.0003257,
+    "ast_hash": "7b792c6540c203b4735801c89bf2c558",
+    "semantic_hash": ""
+  },
+  "app/static/brand/splash.svg": {
+    "mtime": 1796121799.0692163,
+    "seen": 1796317311.0003257,
+    "ast_hash": "cda0d28adbec651dcd4c7321338c6679",
+    "semantic_hash": ""
+  },
+  "app/routes/accounts.py": {
+    "mtime": 1796318978.067976,
+    "seen": 1796319004.0902438,
+    "ast_hash": "4652634541189a04db183be92248ccd1",
+    "semantic_hash": ""
+  },
+  "app/routes/infopack.py": {
+    "mtime": 1796318128.3507614,
+    "seen": 1796319004.0902438,
+    "ast_hash": "2c836161fde5aee47a70299e09064b0a",
+    "semantic_hash": ""
+  },
+  "app/static/infopack.js": {
+    "mtime": 1796319035.5293572,
+    "seen": 1796319057.8478038,
+    "ast_hash": "08ab5242dffaf4f1b0aaa3c14ccc3340",
+    "semantic_hash": ""
+  },
+  "tests/test_accounts.py": {
+    "mtime": 1796319035.5298562,
+    "seen": 1796319057.8478038,
+    "ast_hash": "dcc7080dd1722b15bd8fece2fe7e5ad9",
+    "semantic_hash": ""
+  },
+  "tests/test_infopack.py": {
+    "mtime": 1796318187.8153439,
+    "seen": 1796319004.0902438,
+    "ast_hash": "9b0645541ddba4ed15419520a8854c94",
     "semantic_hash": ""
   }
 }

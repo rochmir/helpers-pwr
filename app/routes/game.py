@@ -1,6 +1,7 @@
 """Symulator HLA: stan stoiska, sesja gracza, przepustka ze skanu QR, sprawdzanie parametrów (rzut genotypu)."""
 from __future__ import annotations
 
+import hmac
 import sqlite3
 from datetime import timedelta
 
@@ -31,8 +32,14 @@ class RollIn(BaseModel):
 
 class EnterIn(BaseModel):
     booth_id: str = Field(max_length=40)
-    t: str = Field(max_length=64)
+    t: str = Field("", max_length=64)
+    k: str = Field("", max_length=64)  # stały link do gry (tylko Prezentacja)
     consent: bool = False
+
+
+def play_key_valid(conn: sqlite3.Connection, key: str) -> bool:
+    expected = db.get_setting(conn, db.PLAY_KEY_SETTING)
+    return bool(expected and key) and hmac.compare_digest(key.encode(), expected.encode())
 
 
 def booth_pool(conn: sqlite3.Connection, sid: str, booth_id: str, date: str) -> int:
@@ -128,9 +135,11 @@ def enter(body: EnterIn, sid: str = Depends(auth.game_session), conn: sqlite3.Co
     Zapisuje zgodę; limit prób liczymy po losowym identyfikatorze sesji w ciasteczku (bez odcisku urządzenia)."""
     if not body.consent:
         raise HTTPException(422, CONSENT_REQUIRED)
-    if conn.execute("SELECT 1 FROM booths WHERE id=?", (body.booth_id,)).fetchone() is None:
+    booth = conn.execute("SELECT is_lecture FROM booths WHERE id=?", (body.booth_id,)).fetchone()
+    if booth is None:
         raise HTTPException(404, "Nie ma takiego stoiska.")
-    if not qrtoken.valid(body.booth_id, body.t):
+    permanent = bool(booth["is_lecture"]) and play_key_valid(conn, body.k)
+    if not permanent and not qrtoken.valid(body.booth_id, body.t):
         raise HTTPException(403, "Ten kod QR wygasł. " + SCAN_AGAIN)
     until = config.iso(config.now() + timedelta(minutes=config.PASS_MINUTES))
     conn.execute("UPDATE game_sessions SET pass_booth=?, pass_until=?, consent_at=? WHERE session_id=?",

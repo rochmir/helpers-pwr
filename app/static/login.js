@@ -2,12 +2,14 @@
 import { api, $, h, setMessage } from './common.js';
 import { initVolunteer, stopVolunteer } from './wolontariusz.js';
 import { initAdmin } from './admin.js';
+import { initInfopack } from './infopack.js';
 
 const msg = $('#panel-msg');
 const ROLE_PL = { admin: 'administrator', volunteer: 'wolontariusz' };
 let adminLoaded = false;
 let boothsLoaded = false;
 let navWired = false;
+let currentMe = null;
 const SECTION_KEY = 'hp_admin_section'; // zapamietana sekcja panelu admina (tylko w tej przegladarce)
 
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -24,7 +26,7 @@ function wireAdminNav() {
   const slug = (sec) => sec.id.replace(/-section$/, '');
   const panel = $('#panel');
   const side = $('#admin-side');
-  const ICONS = { stoisko: 'ti-user-heart', booths: 'ti-building-store', volunteers: 'ti-users', dictionary: 'ti-book', students: 'ti-school', wins: 'ti-trophy', token: 'ti-ticket', legal: 'ti-file-text', partners: 'ti-heart-handshake', settings: 'ti-settings', preview: 'ti-photo', tests: 'ti-flask' };
+  const ICONS = { infopack: 'ti-info-circle', stoisko: 'ti-user-heart', booths: 'ti-building-store', volunteers: 'ti-users', dictionary: 'ti-book', students: 'ti-school', wins: 'ti-trophy', token: 'ti-ticket', legal: 'ti-file-text', partners: 'ti-heart-handshake', settings: 'ti-settings', preview: 'ti-photo', tests: 'ti-flask' };
   const addItem = (value, label) => {
     sel.append(h('option', { value }, label));
     side.append(h('button', { type: 'button', class: 'side-item', 'data-section': value }, h('i', { class: 'ti ' + (ICONS[value] || 'ti-point'), 'aria-hidden': 'true' }), label));
@@ -55,9 +57,11 @@ function wireAdminNav() {
 
 async function showLogin() {
   stopVolunteer();
+  $('#password-section').hidden = true;
   $('#panel').hidden = true;
   $('#login-section').hidden = false;
-  const prefill = new URLSearchParams(location.search).get('login');
+  let prefill = new URLSearchParams(location.search).get('login');
+  try { prefill = prefill || sessionStorage.getItem('hp_login'); sessionStorage.removeItem('hp_login'); } catch (e) { /* tryb prywatny */ }
   if (prefill && !$('#login').value) {
     $('#login').value = prefill.trim().toLowerCase();
     $('#password').focus();
@@ -75,7 +79,40 @@ async function loadBoothChoices() {
   }
 }
 
+function showPasswords(on) {
+  for (const id of ['#password-current', '#password-new', '#password-repeat']) $(id).type = on ? 'text' : 'password';
+}
+
+/** Formularz zmiany hasla; forced = pierwsze logowanie (bez panelu i bez pytania o obecne haslo). */
+function showPassword(me, forced) {
+  $('#login-section').hidden = true;
+  $('#panel').hidden = true;
+  $('#password-section').hidden = false;
+  $('#password-form').reset();
+  showPasswords(false);
+  $('#password-user').value = me.login;
+  $('#password-hint').textContent = forced
+    ? 'To pierwsze logowanie hasłem startowym. Ustaw własne hasło, żeby wejść do panelu.' : '';
+  $('#password-current-wrap').hidden = forced;
+  $('#password-current').required = !forced;
+  $('#password-cancel').textContent = forced ? 'Wyloguj' : 'Anuluj';
+  $('#password-cancel').dataset.forced = forced ? '1' : '';
+  $('#password-new').focus();
+}
+
+/** Po zalogowaniu: wymuszona zmiana hasla, przekierowanie na ?next= albo panel. */
+async function enter() {
+  const me = await api('GET', '/api/auth/me');
+  currentMe = me;
+  if (me.must_change) { showPassword(me, true); return; }
+  if (await maybeRedirect(me)) return;
+  await showPanel(me);
+}
+
 async function showPanel(me) {
+  $('#password-section').hidden = true;
+  // zwykly admin i wolontariusz maja haslo w bazie; konto awaryjne "admin" zmienia sie na serwerze
+  $('#password-open').hidden = me.login === 'admin';
   $('#login-section').hidden = true;
   $('#panel').hidden = false;
   $('#who-login').textContent = me.login;
@@ -84,6 +121,7 @@ async function showPanel(me) {
   $('#login-lead').textContent = me.role === 'admin'
     ? 'Stoiska, konta, liczby studentów, weryfikacja Tokenu Losu, regulaminy i dokumenty, partnerzy, ustawienia, grafiki i narzędzia testowe, a także kody QR do zgłoszeń w statystykach akcji.'
     : 'Wybierz stoisko, kategorię i pokaż kod QR osobie po weryfikacji na stoisku.';
+  await initInfopack(me.role);
   await loadBoothChoices();
   const booth = me.booth && me.booth.id ? me.booth : null;
   $('#booth-pick').value = booth ? booth.id : '';
@@ -110,6 +148,11 @@ function nextPath() {
   return /^\/stoisko\/[a-z0-9]{1,20}$/.test(n) ? n : null;
 }
 
+function confirmBooth(id) {
+  const opt = [...$('#booth-pick').options].find((o) => o.value === id);
+  return confirm('Czy na pewno jesteś na stanowisku „' + (opt ? opt.textContent : id) + '”?');
+}
+
 /** Jest ?next=/stoisko/{id}: wolontariusz z innym stoiskiem dostaje je wybrane, potem przechodzimy na ekran. */
 async function maybeRedirect(me) {
   const next = nextPath();
@@ -117,6 +160,8 @@ async function maybeRedirect(me) {
   const id = next.split('/').pop();
   try {
     if (me.role === 'volunteer' && (!me.booth || me.booth.id !== id)) {
+      await loadBoothChoices();
+      if (!confirmBooth(id)) return false;
       await api('POST', '/api/auth/booth', { booth_id: id });
     }
   } catch (e) {
@@ -129,9 +174,7 @@ async function maybeRedirect(me) {
 
 async function init() {
   try {
-    const me = await api('GET', '/api/auth/me');
-    if (await maybeRedirect(me)) return;
-    await showPanel(me);
+    await enter();
   } catch (e) {
     if (e.status === 401) await showLogin();
     else setMessage(msg, e.detail || e.message, 'error');
@@ -147,9 +190,7 @@ $('#login-form').addEventListener('submit', async (ev) => {
       password: $('#password').value,
     });
     $('#password').value = '';
-    const me = await api('GET', '/api/auth/me');
-    if (await maybeRedirect(me)) return;
-    await showPanel(me);
+    await enter();
   } catch (e) {
     setMessage(msg, e.status === 401 ? 'Błędny login lub hasło.' : (e.detail || e.message), 'error');
   }
@@ -159,11 +200,48 @@ $('#booth-pick').addEventListener('change', async () => {
   setMessage(msg, '');
   const id = $('#booth-pick').value;
   if (!id) return;
+  if (!confirmBooth(id)) {
+    $('#booth-pick').value = currentMe && currentMe.booth ? currentMe.booth.id : '';
+    return;
+  }
   try {
     await api('POST', '/api/auth/booth', { booth_id: id });
-    await showPanel(await api('GET', '/api/auth/me'));
+    currentMe = await api('GET', '/api/auth/me');
+    await showPanel(currentMe);
   } catch (e) {
     setMessage(msg, e.detail || e.message, 'error');
+  }
+});
+
+$('#password-open').addEventListener('click', () => showPassword(currentMe, false));
+
+$('#password-cancel').addEventListener('click', async () => {
+  setMessage(msg, '');
+  if ($('#password-cancel').dataset.forced) { $('#logout-btn').click(); return; }
+  await showPanel(currentMe);
+});
+
+$('#password-show').addEventListener('change', (ev) => showPasswords(ev.target.checked));
+
+$('#password-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  setMessage(msg, '');
+  if ($('#password-new').value !== $('#password-repeat').value) {
+    setMessage(msg, 'Hasła nie są takie same.', 'error');
+    return;
+  }
+  const btn = $('#password-form button[type=submit]');
+  btn.disabled = true;
+  try {
+    await api('POST', '/api/auth/password', { current: $('#password-current').value, new: $('#password-new').value });
+    $('#password-form').reset();
+    await enter();
+    setMessage(msg, 'Hasło zmienione.', 'ok');
+  } catch (e) {
+    if (e.status === 401) { location.reload(); return; }
+    setMessage(msg, e.detail || e.message, 'error');
+  } finally {
+    btn.disabled = false;
   }
 });
 

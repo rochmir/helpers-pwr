@@ -36,17 +36,37 @@
 
   <section id="login-section" class="card narrow" hidden>
     <form id="login-form">
-      <label for="login">Login</label>
-      <input type="text" id="login" name="login" autocapitalize="none" autocomplete="username" spellcheck="false" required>
+      <label for="login">E-mail (wolontariusz) lub login</label>
+      <input type="text" id="login" inputmode="email" name="login" autocapitalize="none" autocomplete="username" spellcheck="false" required>
       <label for="password">Hasło</label>
       <input type="password" id="password" name="password" autocomplete="current-password" required>
       <button class="btn btn-primary btn-lg" type="submit" id="login-btn"><i class="ti ti-login" aria-hidden="true"></i> Zaloguj</button>
     </form>
   </section>
 
+  <section id="password-section" class="card narrow" hidden>
+    <h2>Zmiana hasła</h2>
+    <p class="hint" id="password-hint"></p>
+    <form id="password-form">
+      <input type="text" id="password-user" autocomplete="username" hidden>
+      <div id="password-current-wrap">
+        <label for="password-current">Obecne hasło</label>
+        <input type="password" id="password-current" autocomplete="current-password">
+      </div>
+      <label for="password-new">Nowe hasło (co najmniej 8 znaków)</label>
+      <input type="password" id="password-new" autocomplete="new-password" minlength="8" required>
+      <label for="password-repeat">Powtórz nowe hasło</label>
+      <input type="password" id="password-repeat" autocomplete="new-password" minlength="8" required>
+      <label class="show-pass"><input type="checkbox" id="password-show"> Pokaż hasła</label>
+      <button class="btn btn-primary btn-lg" type="submit"><i class="ti ti-key" aria-hidden="true"></i> Ustaw hasło</button>
+      <button class="btn btn-inverted" type="button" id="password-cancel">Anuluj</button>
+    </form>
+  </section>
+
   <div id="panel" hidden>
     <div class="login-who">
       <p>Zalogowano jako <strong id="who-login"></strong> (<span id="who-role"></span>)</p>
+      <button class="btn btn-inverted btn-small" id="password-open" type="button"><i class="ti ti-key" aria-hidden="true"></i> Zmień hasło</button>
       <button class="btn btn-inverted btn-small" id="logout-btn" type="button"><i class="ti ti-logout" aria-hidden="true"></i> Wyloguj</button>
     </div>
 
@@ -58,6 +78,11 @@
     <nav class="admin-side" id="admin-side" aria-label="Kategorie panelu" hidden></nav>
     <div class="panel-main">
 
+    <details class="card vol-details" id="infopack" hidden>
+      <summary><i class="ti ti-info-circle" aria-hidden="true"></i> Infopack <span id="infopack-new" class="badge-new" hidden>nowe</span></summary>
+      <div id="infopack-body" class="doc-body"></div>
+    </details>
+
     <div class="card" id="booth-card">
       <h2>Stoisko</h2>
       <p class="hint hint-block" id="booth-hint">Wybierz stoisko, przy którym dziś pracujesz. Tokeny i liczniki dotyczą wybranego stoiska.</p>
@@ -68,6 +93,7 @@
   <div id="volunteer-part" hidden>
     <div class="card vol-card">
       <p class="booth-chip"><i class="ti ti-map-pin" aria-hidden="true"></i> <span id="vol-booth-name"></span></p>
+      <a class="btn btn-inverted btn-block screen-link" id="booth-screen-link" href="/" target="_blank" rel="noopener"><i class="ti ti-device-tv" aria-hidden="true"></i> Otwórz ekran stoiska (kod QR do gry)</a>
       <p id="cup-closed-note" class="msg msg-error" hidden></p>
       <fieldset class="cat-picker">
         <legend class="sr-only">Kategoria kodu QR</legend>
@@ -109,7 +135,6 @@
         <div class="counter">Trafienia 10/10<strong id="c-matches">0</strong></div>
         <div class="counter">Próby<strong id="c-rolls">0</strong></div>
       </div>
-      <p class="link-row"><a id="booth-screen-link" href="/" target="_blank" rel="noopener"><i class="ti ti-device-tv" aria-hidden="true"></i> Otwórz ekran stoiska</a> (kod QR do symulatora; wymaga zalogowania w tej przeglądarce)</p>
     </details>
 
   </div>
@@ -162,16 +187,30 @@
 
     <section id="volunteers-section" class="card">
       <h2>Konta i rangi</h2>
-      <details class="help"><summary><i class="ti ti-help-circle" aria-hidden="true"></i> Pomoc</summary><p class="hint">Wolontariusz loguje się na stronie /login swoim loginem i hasłem, a stoisko wybiera po zalogowaniu. Administrator ma dostęp do wszystkich sekcji. Zmiana rangi działa od razu, a reset hasła i usunięcie konta wylogowują użytkownika.</p></details>
+      <details class="help"><summary><i class="ti ti-help-circle" aria-hidden="true"></i> Pomoc</summary><p class="hint">Wolontariusze logują się na /login adresem e-mail z listy poniżej i hasłem startowym, które muszą od razu zmienić. Administratorzy mają osobne konta (login) i dostęp do wszystkich sekcji. Zmiana rangi działa od razu, a reset hasła i usunięcie konta wylogowują użytkownika.</p></details>
+      <form id="default-password-form" class="inline-form">
+        <h3>Hasło startowe</h3>
+        <p class="hint" id="default-password-state"></p>
+        <label for="default-password">Nowe hasło startowe (co najmniej 8 znaków)</label>
+        <input type="text" id="default-password" minlength="8" maxlength="256" autocomplete="off" spellcheck="false" required>
+        <button class="btn btn-primary" type="submit"><i class="ti ti-device-floppy" aria-hidden="true"></i> Zapisz hasło startowe</button>
+      </form>
+      <form id="emails-form" class="inline-form">
+        <h3>Lista wolontariuszy (e-maile)</h3>
+        <label for="emails-text">Wklej kolumnę z Excela, jeden adres w wierszu. To ma być <strong>cała</strong> lista: adresy, których w niej nie ma, stracą konto.</label>
+        <textarea id="emails-text" rows="8" spellcheck="false" autocapitalize="none" required></textarea>
+        <button class="btn btn-primary" type="submit"><i class="ti ti-list-check" aria-hidden="true"></i> Sprawdź i zapisz listę</button>
+        <p class="hint" id="emails-result" role="status"></p>
+      </form>
       <div class="table-wrap">
       <table class="table" id="vol-table">
-        <thead><tr><th>Login</th><th>Ranga</th><th>Utworzone</th><th>Akcje</th></tr></thead>
+        <thead><tr><th>E-mail / login</th><th>Ranga</th><th>Stan konta</th><th>Akcje</th></tr></thead>
         <tbody id="vol-body"></tbody>
       </table>
       </div>
       <p id="vol-empty" class="hint" hidden>Brak kont.</p>
       <form id="vol-form" class="inline-form">
-        <h3>Nowe konto</h3>
+        <h3>Nowe konto administratora</h3>
         <div class="field-row">
           <div><label for="vol-login">Login</label>
           <input type="text" id="vol-login" required autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="32" pattern="[a-z0-9._\-]{3,32}">
@@ -180,11 +219,11 @@
           <input type="text" id="vol-password" autocomplete="off" spellcheck="false" placeholder="puste = wygeneruj" minlength="8"></div>
         </div>
         <label for="vol-role">Ranga</label>
-        <select id="vol-role"><option value="volunteer">Wolontariusz</option><option value="admin">Administrator</option></select>
+        <select id="vol-role"><option value="admin">Administrator</option></select>
         <button class="btn btn-primary" type="submit"><i class="ti ti-user-plus" aria-hidden="true"></i> Utwórz konto</button>
       </form>
       <div id="vol-out" class="test-block" hidden>
-        <h3>Wiadomość dla wolontariusza</h3>
+        <h3>Wiadomość z danymi logowania</h3>
         <textarea id="vol-message" class="volunteer-message" rows="6" readonly aria-label="Gotowa wiadomość z danymi logowania"></textarea>
         <div class="copy-row">
           <button class="btn btn-primary" id="vol-copy" type="button"><i class="ti ti-copy" aria-hidden="true"></i> Kopiuj</button>
@@ -192,6 +231,21 @@
         </div>
         <p class="hint">Hasło widać tylko teraz. Po zamknięciu tej strony nie da się go odczytać, można tylko ustawić nowe.</p>
       </div>
+    </section>
+
+    <section id="infopack-section" class="card">
+      <h2>Infopack</h2>
+      <details class="help"><summary><i class="ti ti-help-circle" aria-hidden="true"></i> Pomoc</summary><p class="hint">Treść w Markdown, widoczna po zalogowaniu nad panelem. Link wpisz jako [opis](https://adres). Wgrane zdjęcie wstawia się w miejscu kursora; potem zapisz. Pusta treść ukrywa infopack.</p></details>
+      <label for="infopack-md">Treść (Markdown)</label>
+      <textarea id="infopack-md" rows="18"></textarea>
+      <label for="infopack-image">Dodaj zdjęcie (PNG, JPG, WebP, do 3 MB)</label>
+      <input type="file" id="infopack-image" accept="image/png,image/jpeg,image/webp">
+      <div class="copy-row">
+        <button class="btn btn-primary" id="infopack-save" type="button"><i class="ti ti-device-floppy" aria-hidden="true"></i> Zapisz</button>
+        <button class="btn" id="infopack-preview-btn" type="button"><i class="ti ti-eye" aria-hidden="true"></i> Podgląd</button>
+      </div>
+      <div id="infopack-msg" class="msg" hidden></div>
+      <div id="infopack-preview" class="card doc-body" hidden></div>
     </section>
 
     <section id="dictionary-section" class="card">

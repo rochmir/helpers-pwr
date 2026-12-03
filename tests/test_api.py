@@ -149,8 +149,8 @@ def test_volunteer_auth(booth, other_clients):
     assert v.get("/api/auth/me").status_code == 401
     assert v.get("/api/volunteer/me").status_code == 401
     r = v.post("/api/auth/login", json={**ok, "login": " Tester "})  # login bez rozróżniania wielkości liter
-    assert r.status_code == 200 and r.json() == {"login": "tester", "role": "volunteer", "booth": None}
-    assert v.get("/api/auth/me").json() == {"login": "tester", "role": "volunteer", "booth": None}
+    assert r.status_code == 200 and r.json() == {"login": "tester", "role": "volunteer", "booth": None, "must_change": False}
+    assert v.get("/api/auth/me").json() == {"login": "tester", "role": "volunteer", "booth": None, "must_change": False}
     # bez stoiska akcje na stoisku dają 409
     assert v.get("/api/volunteer/me").status_code == 409
     assert v.post("/api/volunteer/cup-qr", json={"category": "nowy"}).status_code == 409
@@ -245,8 +245,8 @@ def test_admin_login(client):
     assert client.post("/api/auth/login", json={"login": "admin", "password": "zly"}).status_code == 401
     assert client.get("/api/auth/me").status_code == 401
     r = client.post("/api/auth/login", json={"login": "admin", "password": "test-admin-secret"})
-    assert r.json() == {"login": "admin", "role": "admin", "booth": None}
-    assert client.get("/api/auth/me").json() == {"login": "admin", "role": "admin", "booth": None}
+    assert r.json() == {"login": "admin", "role": "admin", "booth": None, "must_change": False}
+    assert client.get("/api/auth/me").json() == {"login": "admin", "role": "admin", "booth": None, "must_change": False}
     assert client.get("/api/admin/booths").status_code == 200
     client.post("/api/auth/logout", json={})
     assert client.get("/api/auth/me").status_code == 401

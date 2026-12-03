@@ -1,5 +1,5 @@
 // Czesc panelu dla administratora. Logowanie i wybor rangi robi login.js, tu tylko sekcje admina.
-import { api, $, h, icon, setMessage, formatWarsaw, formatDateTime, formatDateRange, renderGenotype, getConfig, facultyLabel } from './common.js';
+import { api, $, h, icon, setMessage, formatWarsaw, formatDateTime, formatDateRange, renderGenotype, getConfig, facultyLabel, qrUrl } from './common.js';
 import { renderSocial, renderPlayerCert, renderDonorCert, renderResultCert, showDownload, makeGraphic } from './cert.js';
 
 const msg = $('#panel-msg');
@@ -18,7 +18,7 @@ async function guard(fn, target = msg) {
 /** Wczytuje wszystkie sekcje admina (wywolywane raz po zalogowaniu administratora). */
 export async function initAdmin() {
   await Promise.all([loadBooths(), loadVolunteers(), loadDictionary(), loadDays(), refreshTestStatus(),
-    loadHours(), loadWins(), loadPartners(), loadSettings(), loadLegal()]);
+    loadHours(), loadDefaultPassword(), loadWins(), loadPartners(), loadSettings(), loadLegal()]);
 }
 
 async function loadHours() {
@@ -50,6 +50,7 @@ async function loadBooths() {
           h('a', { class: 'btn btn-small', href: '/stoisko/' + encodeURIComponent(b.id), target: '_blank', rel: 'noopener', title: 'Otwórz ekran stoiska' }, icon('ti-device-tv'), 'Ekran'),
           act('playlink', 'ti-link', 'Symulator', 'Link do symulatora (ważny ok. 1-2 min)'),
           b.is_lecture ? act('screen', 'ti-presentation', 'Link prezentacyjny', 'Ekran z kodem QR', 'btn-primary btn-present') : act('screen', 'ti-device-desktop', 'Link ekranu'),
+          b.is_lecture ? act('gamelink', 'ti-dice-5', 'Stały link do gry') : null,
           act('edit', 'ti-pencil', 'Edytuj', 'Nazwa, budynek, termin i godziny'), more)));
     }
     fillBoothSelects();
@@ -61,6 +62,7 @@ $('#booths-body').addEventListener('click', async (ev) => {
   if (!btn) return;
   const id = btn.dataset.id;
   if (btn.dataset.action === 'screen') { await toggleScreenRow(btn); return; }
+  if (btn.dataset.action === 'gamelink') { await toggleGameRow(btn); return; }
   if (btn.dataset.action === 'edit') { toggleEditRow(btn); return; }
   const b = booths.find((x) => x.id === id);
   const enc = encodeURIComponent(id);
@@ -152,6 +154,29 @@ async function toggleScreenRow(btn) {
   });
 }
 
+/** Staly link prosto do gry Prezentacji: kopiowanie, pobranie QR (SVG), wymiana. */
+async function toggleGameRow(btn) {
+  const box = toggleRowBox(btn, 'game');
+  if (!box) return;
+  const render = (r) => {
+    box.textContent = '';
+    const rotate = h('button', { class: 'btn' + (r.url ? '' : ' btn-primary'), type: 'button' }, icon(r.url ? 'ti-refresh' : 'ti-plus'), r.url ? 'Wygeneruj nowy' : 'Utwórz stały link do gry');
+    rotate.addEventListener('click', () => {
+      if (r.url && !confirm('Wygenerować nowy stały link do gry? Poprzedni link i jego kod QR przestaną działać.')) return;
+      guard(async () => render(await api('POST', '/api/admin/presentation-play-link')));
+    });
+    if (!r.url) { box.append(rotate); return; }
+    box.append(h('label', {}, 'Stały link prosto do gry (bez kodu QR zmienianego co minutę)'),
+      h('input', { type: 'text', class: 'link-input', readonly: true, value: r.url }),
+      h('div', { class: 'copy-row' },
+        h('button', { class: 'btn btn-primary', type: 'button', 'data-screen': 'copy' }, icon('ti-copy'), 'Kopiuj'),
+        h('a', { class: 'btn', href: qrUrl(r.path), download: 'qr-gra-prezentacja.svg' }, icon('ti-download'), 'Pobierz QR (SVG)'),
+        rotate,
+        h('span', { class: 'hint', role: 'status' })));
+  };
+  await guard(async () => render(await api('GET', '/api/admin/presentation-play-link')));
+}
+
 /** Pokazuje link do ekranu stoiska albo przycisk jego utworzenia, gdy linku jeszcze nie ma. */
 function renderScreenLink(id, box, url) {
   box.textContent = '';
@@ -209,7 +234,7 @@ $('#booth-form').addEventListener('submit', async (ev) => {
 });
 
 $('#reset-all-stats').addEventListener('click', async () => {
-  const word = prompt('Wyzerować liczniki prób i trafień 10/10 WSZYSTKICH stanowisk (także Zajęć)? Zgłoszenia do statystyk i tokeny trafień zostają.\n\nWpisz ZERUJ, aby potwierdzić:');
+  const word = prompt('Wyzerować liczniki prób i trafień 10/10 WSZYSTKICH stanowisk (także Prezentacji)? Zgłoszenia do statystyk i tokeny trafień zostają.\n\nWpisz ZERUJ, aby potwierdzić:');
   if (word === null) return;
   if (word.trim().toUpperCase() !== 'ZERUJ') { setMessage(msg, 'Nie wyzerowano: potwierdzenie musi brzmieć ZERUJ.', 'error'); return; }
   await guard(async () => {
@@ -250,10 +275,15 @@ async function loadVolunteers() {
       const roleSel = h('select', { 'data-role-login': v.login, 'aria-label': 'Ranga konta ' + v.login },
         h('option', { value: 'volunteer' }, 'Wolontariusz'), h('option', { value: 'admin' }, 'Administrator'));
       roleSel.value = v.role === 'admin' ? 'admin' : 'volunteer';
+      const byMail = v.login.includes('@');
       body.append(h('tr', {},
-        h('td', { class: 'mono' }, v.login), h('td', {}, roleSel), h('td', {}, formatDateTime(v.created_at)),
+        h('td', { class: 'mono' }, v.login), h('td', {}, roleSel),
+        h('td', {}, v.must_change ? 'hasło startowe' : 'hasło własne', h('small', { class: 'booth-note' },
+          v.last_login ? 'logowanie ' + formatDateTime(v.last_login) : 'nigdy się nie logował(a)')),
         h('td', { class: 'actions' },
-          h('button', { class: 'btn btn-small', type: 'button', 'data-vol': 'reset', 'data-login': v.login }, icon('ti-key'), 'Nowe hasło'),
+          byMail && v.role !== 'admin'
+            ? h('button', { class: 'btn btn-small', type: 'button', 'data-vol': 'default', 'data-login': v.login }, icon('ti-key'), 'Przywróć hasło startowe')
+            : h('button', { class: 'btn btn-small', type: 'button', 'data-vol': 'reset', 'data-login': v.login }, icon('ti-key'), 'Nowe hasło'),
           h('button', { class: 'btn btn-small', type: 'button', 'data-vol': 'delete', 'data-login': v.login }, icon('ti-trash'), 'Usuń'))));
     }
   });
@@ -310,6 +340,10 @@ $('#vol-body').addEventListener('click', async (ev) => {
       const r = await api('POST', '/api/admin/volunteers/' + encodeURIComponent(login) + '/reset-password', {});
       await showCredentials(r.login, r.password);
       setMessage(msg, 'Nowe hasło ustawione.', 'ok');
+    } else if (btn.dataset.vol === 'default') {
+      if (!confirm('Przywrócić hasło startowe dla „' + login + '”? Konto zostanie wylogowane i przy logowaniu ustawi nowe hasło.')) return;
+      await api('POST', '/api/admin/volunteers/' + encodeURIComponent(login) + '/default-password');
+      setMessage(msg, 'Przywrócono hasło startowe.', 'ok');
     } else {
       if (!confirm('Usunąć konto „' + login + '”? Wolontariusz zostanie wylogowany.')) return;
       await api('DELETE', '/api/admin/volunteers/' + encodeURIComponent(login));
@@ -318,6 +352,48 @@ $('#vol-body').addEventListener('click', async (ev) => {
     }
     await loadVolunteers();
   });
+});
+
+async function loadDefaultPassword() {
+  await guard(async () => {
+    const r = await api('GET', '/api/admin/default-password');
+    $('#default-password-state').textContent = r.set
+      ? 'Hasło startowe jest ustawione (nie można go odczytać, można tylko zmienić). Zmiana dotyczy kont, które nie mają jeszcze własnego.'
+      : 'Hasło startowe nie jest ustawione. Bez niego nie dodasz listy e-maili.';
+  });
+}
+
+$('#default-password-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  await guard(async () => {
+    const r = await api('PUT', '/api/admin/default-password', { password: $('#default-password').value });
+    ev.target.reset();
+    await loadDefaultPassword();
+    setMessage(msg, 'Hasło startowe zapisane (zaktualizowane konta: ' + r.updated_accounts + ').', 'ok');
+  });
+});
+
+/** Najpierw podglad (co dojdzie, co zniknie), zapis dopiero po potwierdzeniu. */
+$('#emails-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const btn = $('#emails-form button[type=submit]');
+  btn.disabled = true;
+  await guard(async () => {
+    const text = $('#emails-text').value;
+    const out = $('#emails-result');
+    out.textContent = '';
+    const p = await api('PUT', '/api/admin/volunteer-emails', { text, apply: false });
+    const bad = p.invalid.length ? 'Pominięte, niepoprawne: ' + p.invalid.join(', ') : '';
+    const list = (a) => a.slice(0, 15).join('\n') + (a.length > 15 ? '\n… i ' + (a.length - 15) + ' więcej' : '');
+    if (!p.add.length && !p.remove.length) { out.textContent = 'Bez zmian. ' + bad; return; }
+    const question = 'Nowe konta: ' + p.add.length + '\nBez zmian: ' + p.keep + '\nDo usunięcia: ' + p.remove.length
+      + (p.remove.length ? '\n' + list(p.remove) : '') + (bad ? '\n\n' + bad : '') + '\n\nZapisać?';
+    if (!confirm(question)) return;
+    const r = await api('PUT', '/api/admin/volunteer-emails', { text, apply: true });
+    out.textContent = 'Zapisano: dodane ' + r.add.length + ', usunięte ' + r.remove.length + '. ' + bad;
+    await loadVolunteers();
+  });
+  btn.disabled = false;
 });
 
 $('#vol-copy').addEventListener('click', async () => {

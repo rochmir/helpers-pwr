@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import auth, config, db, pages
 from .pages import STATIC_DIR, VERSIONED_PREFIX
-from .routes import admin, admin_test, cup, game, legal, login, misc, partners, stats, volunteer
+from .routes import accounts, admin, admin_test, cup, game, infopack, legal, login, misc, partners, stats, volunteer
 
 log = logging.getLogger("helpersi")
 
@@ -24,7 +24,7 @@ CSP = ("default-src 'self'; script-src 'self'; "
        "style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self'; "
        "frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 MUTATING = {"POST", "PUT", "PATCH", "DELETE"}
-SCREEN_PATHS = ("/ekran/", "/zajecia/")
+SCREEN_PATHS = ("/ekran/", "/zajecia/", "/prezentacja/")
 
 
 @asynccontextmanager
@@ -75,7 +75,7 @@ async def validation_error(_: Request, exc: RequestValidationError):
     return JSONResponse({"detail": f"Niepoprawne dane{field}."}, status_code=422)
 
 
-for module in (misc, game, login, volunteer, cup, stats, partners, admin, legal):
+for module in (misc, game, login, volunteer, cup, stats, partners, admin, legal, accounts, infopack):
     app.include_router(module.router)
 app.include_router(legal.admin_router)
 if os.environ.get("TEST_TOOLS") == "1":  # narzędzia testowe tylko lokalnie/w testach (domyślnie wyłączone)
@@ -144,9 +144,10 @@ def ekran(screen_token: str):
     return _stoisko()
 
 
+@app.get("/prezentacja/{screen_token}", include_in_schema=False)
 @app.get("/zajecia/{screen_token}", include_in_schema=False)
 def zajecia(screen_token: str):
-    """Ekran Zajęć pod łatwym kodem (bez logowania) dla wolontariusza, który wpisuje go na komputerze wykładowcy.
+    """Ekran Prezentacji (dawniej Zajęcia; /zajecia/ to stare linki) pod łatwym kodem (bez logowania) dla wolontariusza, który wpisuje go na komputerze wykładowcy.
     Ten sam ekran co /ekran/{kod}; kod innego stanowiska albo zły kod = 404."""
     conn = db.connect()
     try:

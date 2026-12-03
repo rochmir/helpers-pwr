@@ -256,7 +256,7 @@ def test_volunteer_account_lifecycle(admin, booth, other_clients):
     assert d["login"] == "ania-c13" and len(d["password"]) == 12
     assert not set(d["password"]) & set("0O1lI")
     lst = admin.get("/api/admin/volunteers").json()
-    assert [x["login"] for x in lst] == ["ania-c13", "tester"] and all(set(x) == {"login", "role", "created_at"} for x in lst)
+    assert [x["login"] for x in lst] == ["ania-c13", "tester"] and all(set(x) == {"login", "role", "created_at", "from_list", "must_change", "last_login"} for x in lst)
     assert d["password"] not in str(lst)
     v = volunteer(other_clients, login="ania-c13", password=d["password"])
     assert v.get("/api/volunteer/me").status_code == 200

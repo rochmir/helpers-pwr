@@ -7,7 +7,7 @@ Reguły wynikają z dwóch regulaminów (do wglądu na `/dokumenty`). Adres doce
 ## Prywatność
 
 **Zapisujemy:**
-- stoiska (id, nazwa, budynek, terminy, aktualny genotyp, liczniki), konta personelu (login, hash hasła, ranga; pseudonimy),
+- stoiska (id, nazwa, budynek, terminy, aktualny genotyp, liczniki), konta personelu: **adresy e-mail wolontariuszy** (z listy wklejonej przez admina) i loginy administratorów, hash hasła, ranga, data ostatniego logowania; infopack (tekst i zdjęcia w `DATA_DIR/infopack`),
 - sesje symulatora (losowy identyfikator, liczba prób na dzień, flaga „wygrał”, czas zgody, token i wzór własnego trafienia do odtworzenia certyfikatu),
 - trafienia 10/10 (Token Losu `HG-XXXX-XXXX`): token, znacznik czasu, wzór, stoisko, numer porządkowy i czas oznaczenia jako wykorzystany. Bez powiązania z sesją (`wins.session_id` jest NULL),
 - sesje symulatora (losowy identyfikator w ciasteczku `hp_game`, liczba prób na dzień i stanowisko w `booth_plays`, flaga „wygrał”, czas zgody, dodatkowe próby,
@@ -39,7 +39,8 @@ Ranga jest czytana z bazy przy każdym żądaniu, więc degradacja i reset hasł
 
 | Możliwość | Wolontariusz | Admin |
 |---|---|---|
-| Wybór stoiska po zalogowaniu | tak | tak |
+| Wybór stoiska po zalogowaniu (z potwierdzeniem) | tak | tak |
+| Infopack (zwinięty nad panelem) | czyta | czyta i edytuje |
 | Kod QR do zgłoszenia (4 kategorie: nowy, zarejestrowany, faktyczny, post) | tylko wybrane stoisko | każde stoisko |
 | Ekran stoiska `/stoisko/{id}` (wymaga zalogowania; bez sesji przekierowanie na `/login?next=...`) | tak | tak |
 | Stały link publicznego ekranu `/ekran/{token}` (bez logowania; tworzy i rotuje admin w panelu) | nie | tak |
@@ -48,7 +49,14 @@ Ranga jest czytana z bazy przy każdym żądaniu, więc degradacja i reset hasł
 | Trafienia 10/10, weryfikacja Tokenu Losu, dokumenty prawne, podsumowania, eksport CSV, grafiki | nie | tak |
 | Statystyki ze Wskaźnikiem Zaangażowania (`/statystyki`; `/puchar` przekierowuje tutaj) | publiczne | publiczne |
 
-Konta zakłada admin w panelu. Awaryjne konto: login `admin` + hasło `ADMIN_SECRET` (bez wiersza w bazie, login zastrzeżony;
+Wolontariusze logują się adresem e-mail. Admin w sekcji „Konta i rangi” ustawia hasło startowe i wkleja **całą** listę adresów z Excela
+(jeden w wierszu): nowe dostają konto, brakujące są usuwane (po potwierdzeniu). Pierwsze logowanie wymusza zmianę hasła; admin może przywrócić startowe.
+Starsze konta z pseudonimem działają, dopóki admin ich nie usunie. Panel zakłada ręcznie tylko konta administratorów.
+Admina nie obowiązują daty stanowisk ani termin zgłoszeń `CUP_DEADLINE` (także dla studenta skanującego jego kod).
+
+**Przed wdrożeniem:** uzupełnij politykę prywatności w panelu o adresy e-mail wolontariuszy (zmiana wymusi ponowną zgodę graczy).
+
+Awaryjne konto: login `admin` + hasło `ADMIN_SECRET` (bez wiersza w bazie, login zastrzeżony;
 zmiana `ADMIN_SECRET` wylogowuje). Reset hasła lub usunięcie konta wylogowuje użytkownika. Po 10 błędnych logowaniach w 10 minut
 logowanie na dany login jest blokowane na 5 minut (licznik per login, nie per IP, eduroam).
 
@@ -58,12 +66,15 @@ logowanie na dany login jest blokowane na 5 minut (licznik per login, nie per IP
 Dodatkowe próby idą ponad pulę stoiska i nie wygasają o północy: zgłoszenie nowy / zarejestrowany +10, faktyczny +20, „post” +5 (raz dziennie na sesję, także po końcu zbierania zgłoszeń).
 Sesja jest tylko w ciasteczku (nagłówek `X-Game-Token` i kopia w `localStorage` zostały usunięte); stare ciasteczka nadal działają. Nie ma już `device_tolerance`.
 
-## Stanowisko „Zajęcia”
+## Stanowisko „Prezentacja” (dawniej „Zajęcia”)
 
-Stoisko `zajecia` (`booths.is_lecture=1`, tworzone przy starcie) służy do promocji na wykładach, także przed akcją. Nie ma wolontariusza (kod QR zgłoszenia: 409,
+Stoisko `zajecia` (identyfikator bez zmian; `booths.is_lecture=1`, tworzone przy starcie) służy do promocji na wykładach, także przed akcją. Nie ma wolontariusza (kod QR zgłoszenia: 409,
 usunięcie: 409), nie ma go w publicznych wykazach, a gra działa na nim bez ograniczenia datami. Prowadzący otwiera na ekranie sali stały link
 `/ekran/{token}` (QR co minutę, token QR ok. 2-3 min, przepustka 30 min; bez logowania). Link tworzy admin w panelu (sekcja „Stoiska”,
-`POST /api/admin/booths/{id}/screen`); ponowne wygenerowanie unieważnia poprzedni. Ten sam mechanizm działa na każdym stoisku; stare `/zajecia/{token}` przekierowuje na `/ekran/{token}`.
+`POST /api/admin/booths/{id}/screen`); na zwykłych stoiskach ponowne wygenerowanie unieważnia poprzedni. Linki Prezentacji mają adres `/prezentacja/{kod}`; stare `/zajecia/{kod}` i `/ekran/{kod}` nadal działają.
+
+**Stały link do gry** (`/graj?stoisko=zajecia&k=…`, przycisk w wierszu Prezentacji, z pobraniem QR w SVG) prowadzi prosto do symulatora, bez kodu zmienianego co minutę.
+Wygenerowanie nowego unieważnia poprzedni. Limit 5 prób na dobę zostaje.
 
 ## Konkurs i Token Losu
 

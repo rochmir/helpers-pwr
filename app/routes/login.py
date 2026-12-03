@@ -6,13 +6,13 @@ import sqlite3
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 
-from .. import auth, db
+from .. import auth, config, db
 
 router = APIRouter(prefix="/api/auth")
 
 
 class LoginIn(BaseModel):
-    login: str = Field(max_length=64)
+    login: str = Field(max_length=254)
     password: str = Field(max_length=256)
 
 
@@ -28,7 +28,7 @@ def _booth_view(conn: sqlite3.Connection, booth_id: str | None) -> dict | None:
 @router.post("/login")
 def login(body: LoginIn, response: Response, conn: sqlite3.Connection = Depends(db.get_db)):
     name = body.login.strip().lower()
-    key = "vol:" + name[:64]
+    key = "vol:" + name
     auth.throttle.check(key)
     account = auth.verify_login(conn, name, body.password)
     if account is None:
@@ -36,7 +36,9 @@ def login(body: LoginIn, response: Response, conn: sqlite3.Connection = Depends(
         raise HTTPException(401, "Błędny login lub hasło.")
     auth.throttle.reset(key)
     auth.set_staff_cookie(response, account["role"], {"login": name, "ph": account["ph"], "booth": None})
-    return {"login": name, "role": account["role"], "booth": None}
+    conn.execute("UPDATE volunteers SET last_login=? WHERE login=?", (config.now_iso(), name))
+    row = conn.execute("SELECT must_change FROM volunteers WHERE login=?", (name,)).fetchone()
+    return {"login": name, "role": account["role"], "booth": None, "must_change": bool(row and row["must_change"])}
 
 
 @router.post("/logout")
@@ -46,8 +48,9 @@ def logout(response: Response):
 
 
 @router.get("/me")
-def me(staff: dict = Depends(auth.current_staff), conn: sqlite3.Connection = Depends(db.get_db)):
-    return {"login": staff["login"], "role": staff["role"], "booth": _booth_view(conn, staff["booth"])}
+def me(staff: dict = Depends(auth.any_staff), conn: sqlite3.Connection = Depends(db.get_db)):
+    return {"login": staff["login"], "role": staff["role"], "booth": _booth_view(conn, staff["booth"]),
+            "must_change": staff["must_change"]}
 
 
 @router.post("/booth")

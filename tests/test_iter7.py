@@ -228,14 +228,15 @@ def cup_token_now(booth, category="nowy"):
     return cup_token(booth, category)
 
 
-def test_deadline_env_override_and_surfaces(admin, booth, client, monkeypatch, conn):
+def test_deadline_env_override_and_surfaces(admin, booth, client, other_clients, monkeypatch, conn):
+    v = volunteer(other_clients)  # admina termin zgłoszeń nie dotyczy
     monkeypatch.setenv("CUP_DEADLINE", "2020-01-02T09:05")
     monkeypatch.setenv("CONTEST_DEADLINE", "2020-01-02T08:00")
     assert claim(client, booth).status_code == 410
     assert conn.execute("SELECT COUNT(*) FROM donors_stats").fetchone()[0] == 0  # nic nie zapisano
     msg = "Zbieranie zgłoszeń do statystyk zakończone 2 stycznia 2020 o 09:05."
-    assert admin.post("/api/volunteer/cup-qr", json={"category": "nowy", "booth_id": booth}).json()["detail"] == msg
-    me = admin.get("/api/volunteer/me?booth_id=c13").json()
+    assert v.post("/api/volunteer/cup-qr", json={"category": "nowy"}).json()["detail"] == msg
+    me = v.get("/api/volunteer/me").json()
     assert me["cup_closed"] is True and me["cup_closed_message"] == msg
     cup = client.get("/api/cup/me").json()
     assert cup["cup_closed"] is True and cup["cup_closed_message"] == msg
@@ -246,7 +247,7 @@ def test_deadline_env_override_and_surfaces(admin, booth, client, monkeypatch, c
     # start nie jest blokowany: przed terminem wszystko działa
     monkeypatch.delenv("CUP_DEADLINE")
     assert vote(client, booth).status_code == 200
-    assert admin.get("/api/volunteer/me?booth_id=c13").json()["cup_closed"] is False
+    assert v.get("/api/volunteer/me").json()["cup_closed"] is False
 
 
 # --- schemat po migracji --------------------------------------------------------

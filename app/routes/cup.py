@@ -29,6 +29,19 @@ class VoteIn(BaseModel):
     study_year: str = Field(max_length=16)
 
 
+def _by_admin(conn: sqlite3.Connection, login: str | None) -> bool:
+    """Kod wystawiony przez admina działa także po terminie zgłoszeń (rola czytana teraz z bazy)."""
+    if login == auth.ADMIN_LOGIN:
+        return True
+    return conn.execute("SELECT 1 FROM volunteers WHERE login=? AND role='admin'", (login,)).fetchone() is not None
+
+
+def _claim_by_admin(conn: sqlite3.Connection, sid: str | None) -> bool:
+    row = conn.execute("SELECT q.issued_by FROM game_sessions s JOIN cup_qr_codes q ON q.id=s.cup_claim_code "
+                       "WHERE s.session_id=?", (sid,)).fetchone()
+    return row is not None and _by_admin(conn, row["issued_by"])
+
+
 def _play_path(booth_id: str) -> str:
     return f"/graj?stoisko={booth_id}&t={qrtoken.current(booth_id)}"
 
@@ -54,7 +67,7 @@ def claim(body: ClaimIn, request: Request, response: Response, conn: sqlite3.Con
     booth = conn.execute("SELECT id, name, is_lecture FROM booths WHERE id=?", (booth_id,)).fetchone()
     if booth is None or booth["is_lecture"]:
         raise HTTPException(404, "Nie ma takiego stoiska.")
-    if category != "post" and config.cup_closed():
+    if category != "post" and config.cup_closed() and not _by_admin(conn, code["issued_by"]):
         raise HTTPException(410, config.cup_closed_message())
     with db.tx(conn):
         sid = auth.ensure_game_session(conn, request, response)
@@ -98,6 +111,8 @@ def cup_me(sid: str | None = Depends(auth.optional_game_session), conn: sqlite3.
     s = conn.execute("SELECT cup_voted, post_bonus_date, cup_claim_booth, cup_claim_category, cup_claim_until, "
                      "(SELECT name FROM booths WHERE id=cup_claim_booth) AS booth_name "
                      "FROM game_sessions WHERE session_id=?", (sid,)).fetchone()
+    if _claim_by_admin(conn, sid):
+        out["cup_closed"] = False
     out["voted"] = bool(s["cup_voted"])
     out["post_today"] = s["post_bonus_date"] == config.today()
     if not out["voted"] and s["cup_claim_until"] and s["cup_claim_until"] > config.now_iso():
@@ -111,7 +126,7 @@ def vote(body: VoteIn, sid: str | None = Depends(auth.optional_game_session),
          conn: sqlite3.Connection = Depends(db.get_db)):
     """Głos wydziału: wymaga ważnego claimu z sesji. Jeden głos na sesję (``cup_voted``). Do ``donors_stats`` trafia
     wydział, kategoria, rok studiów, stoisko i czas; bez powiązania z sesją."""
-    if config.cup_closed():
+    if config.cup_closed() and not _claim_by_admin(conn, sid):
         raise HTTPException(410, config.cup_closed_message())
     with db.tx(conn):
         s = conn.execute("SELECT cup_voted, cup_claim_booth, cup_claim_category, cup_claim_until, cup_claim_code "

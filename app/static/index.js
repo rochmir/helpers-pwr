@@ -1,5 +1,12 @@
 import { api, $, h, countUp, formatDateRange } from './common.js';
 
+// E-mail przechodzi na /login przez sessionStorage, zeby nie trafial do adresu (i logow po drodze).
+$('#vol-entry-form').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  try { sessionStorage.setItem('hp_login', $('#vol-entry-email').value.trim()); } catch (e) { /* tryb prywatny */ }
+  location.assign('/login');
+});
+
 /** Os czasu: kroki pojawiaja sie kolejno przy wjezdzie w viewport (bez JS wszystko jest widoczne). */
 function revealTimeline() {
   const list = $('#timeline');

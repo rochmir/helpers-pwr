@@ -355,7 +355,7 @@ def test_cup_day_filter_uses_warsaw_day(admin, booth, client):
 # --- logowanie i rangi ----------------------------------------------------------
 def test_login_roles_and_me(admin, booth, other_clients):
     v = volunteer(other_clients)
-    assert v.get("/api/auth/me").json() == {"login": "tester", "role": "volunteer",
+    assert v.get("/api/auth/me").json() == {"must_change": False, "login": "tester", "role": "volunteer",
                                             "booth": {"id": "c13", "name": "Budynek C-13"}}
     assert admin.post("/api/admin/volunteers", json={"login": "szef", "password": "tajne-haslo2", "role": "admin"}).json()["role"] == "admin"
     boss = other_clients()

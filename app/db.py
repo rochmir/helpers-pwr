@@ -178,6 +178,10 @@ def _migrate(conn: sqlite3.Connection) -> None:
     _backfill_wins(conn)
     _migrate_v3(conn)
     _migrate_v3b(conn)
+    # konta z listy e-maili: hasło startowe do zmiany przy pierwszym logowaniu
+    _add_column(conn, "volunteers", "must_change", "INTEGER NOT NULL DEFAULT 0")
+    _add_column(conn, "volunteers", "from_list", "INTEGER NOT NULL DEFAULT 0")
+    _add_column(conn, "volunteers", "last_login", "TEXT NULL")
     row = conn.execute("SELECT value FROM settings WHERE key='dictionary'").fetchone()
     if row:
         d = json.loads(row["value"])
@@ -328,7 +332,8 @@ def init_db() -> None:
 
 
 LECTURE_BOOTH_ID = "zajecia"
-LECTURE_BOOTH_NAME = "Zajęcia"
+PLAY_KEY_SETTING = "presentation_play_key"
+LECTURE_BOOTH_NAME = "Prezentacja"  # dawniej „Zajęcia”; id zostaje, bo wiąże kody i stare linki
 # identyfikatory zarezerwowane dla tras (/ekran, /login) i stanowiska Zajęć
 RESERVED_BOOTH_IDS = frozenset({"ekran", "login", LECTURE_BOOTH_ID})
 
@@ -344,6 +349,7 @@ def ensure_lecture_booth(conn: sqlite3.Connection) -> None:
         if conn.execute("SELECT 1 FROM booths WHERE id=?", (LECTURE_BOOTH_ID,)).fetchone() is None:
             create_booth(conn, LECTURE_BOOTH_ID, LECTURE_BOOTH_NAME, is_lecture=True)
             log.info("Utworzono stanowisko %s", LECTURE_BOOTH_ID)
+        conn.execute("UPDATE booths SET name=? WHERE id=? AND name='Zajęcia'", (LECTURE_BOOTH_NAME, LECTURE_BOOTH_ID))
         row = conn.execute("SELECT screen_token FROM booths WHERE id=?", (LECTURE_BOOTH_ID,)).fetchone()
         if not row["screen_token"]:
             token = get_setting(conn, "lecture_screen_token") or new_lecture_screen_code()

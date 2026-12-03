@@ -528,6 +528,16 @@ form .btn { margin-top: 2rem; }
 .admin-switch { margin: 0 0 2.4rem; }
 .admin-switch select { max-width: 48rem; }
 #panel.admin-view-section #booth-card, #panel.admin-view-section #volunteer-part, #panel.admin-view-booth #admin-part { display: none; }
+#panel.admin-view-section #infopack { display: none; }
+.screen-link { margin: 0 0 1.6rem; }
+.show-pass { display: flex; gap: .8rem; align-items: center; min-height: 4.4rem; }
+.badge-new { padding: .2rem .8rem; border-radius: 9rem; background: var(--primary); color: var(--white); font-size: 1.2rem; }
+#infopack-body { margin-top: 1.2rem; overflow-wrap: anywhere; }
+#infopack-body img, #infopack-preview img { max-width: 100%; height: auto; }
+.vol-entry { max-width: 56rem; margin: 0 auto; padding: 1.8rem; }
+.vol-entry h2 { font-size: 2rem; line-height: 2.8rem; margin: 0 0 1.2rem; }
+.vol-entry-form { display: flex; flex-wrap: wrap; gap: .8rem; }
+.vol-entry-form input { flex: 1 1 22rem; width: auto; margin: 0; }
 .card-test { border-color: var(--indication); background: var(--indication-dualtone); }
 .test-block { padding-top: 2.4rem; margin-top: 2.4rem; border-top: .2rem solid #ffb50066; }
 .card-test .test-block:first-of-type { border-top: 0; padding-top: 0; margin-top: 1.6rem; }
@@ -876,7 +886,8 @@ details.help > p { margin-top: .4rem; }
   .page-login .section-tight { padding-top: 1.6rem; }
   #booth-card h2 { font-size: 2rem; line-height: 2.6rem; margin-bottom: .6rem; }
   #booth-hint { display: none; }
-  .login-who { flex-wrap: nowrap; margin-bottom: 1.4rem; font-size: 1.4rem; }
+  .login-who { margin-bottom: 1.4rem; font-size: 1.4rem; }
+  .login-who p { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; }
   .login-who .btn { margin: 0; flex: none; }
   #booth-card { padding: 1.2rem 1.6rem 1.6rem; margin-bottom: 1.2rem; }
 }
@@ -937,3 +948,9 @@ details.help > p { margin-top: .4rem; }
 .row-menu > summary::-webkit-details-marker { display: none; }
 .row-menu-list { position: absolute; right: 0; z-index: 10; margin-top: .4rem; padding: .6rem; display: flex; flex-direction: column; gap: .4rem; min-width: 19rem; background: var(--white); border: .2rem solid var(--grey-light); border-radius: .4rem; box-shadow: 0 .6rem 2rem rgba(0,0,0,.15); }
 .row-menu-list .btn { margin: 0; justify-content: flex-start; }
+@media (min-width: 768px) {
+  #vol-table th, #vol-table td { padding-inline: .6rem; }
+  #vol-table td.mono { overflow-wrap: anywhere; }
+  #vol-table select { min-width: 16rem; }
+  #admin-part #vol-table td.actions { min-width: 20rem; }
+}

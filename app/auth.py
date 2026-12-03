@@ -169,9 +169,10 @@ def verify_login(conn: sqlite3.Connection, login: str, password: str) -> dict | 
     return {"login": login, "role": row["role"], "ph": hash_tag(row["password_hash"])}
 
 
-def current_staff(request: Request, conn: sqlite3.Connection = Depends(get_db)) -> dict:
-    """Zweryfikowany personel: ``{role, login, booth, ph}`` (``booth`` None, gdy nie wybrano). 401 gdy brak.
-    Rola pochodzi z bazy, więc degradacja i reset hasła działają od razu."""
+def any_staff(request: Request, conn: sqlite3.Connection = Depends(get_db)) -> dict:
+    """Zweryfikowany personel: ``{role, login, booth, ph, must_change}`` (``booth`` None, gdy nie wybrano). 401 gdy brak.
+    Rola pochodzi z bazy, więc degradacja i reset hasła działają od razu. Przepuszcza też konta z hasłem startowym,
+    więc używaj tylko tam, gdzie wolno przed zmianą hasła; reszta bierze ``current_staff``."""
     unauth = HTTPException(status.HTTP_401_UNAUTHORIZED, "Zaloguj się.")
     token = request.cookies.get(STAFF_COOKIE)
     if not token:
@@ -183,21 +184,32 @@ def current_staff(request: Request, conn: sqlite3.Connection = Depends(get_db)) 
     login = data.get("login") if isinstance(data, dict) else None
     if not login:
         raise unauth
+    must_change = False
     if login == ADMIN_LOGIN:
         if not config.admin_secret() or not hmac.compare_digest(_admin_tag(), str(data.get("ph", ""))):
             raise unauth
         role = "admin"
     else:
-        row = conn.execute("SELECT password_hash, role FROM volunteers WHERE login=?", (login,)).fetchone()
+        row = conn.execute("SELECT password_hash, role, must_change FROM volunteers WHERE login=?", (login,)).fetchone()
         if row is None or not hmac.compare_digest(hash_tag(row["password_hash"]), str(data.get("ph", ""))):
             raise unauth  # konto usunięte albo hasło zmienione
         role = row["role"]
+        must_change = bool(row["must_change"])
     if role == "admin" and (config.now() - ts).total_seconds() > ADMIN_MAX_AGE:
         raise unauth
     booth = data.get("booth")
     if booth and conn.execute("SELECT 1 FROM booths WHERE id=?", (booth,)).fetchone() is None:
         booth = None
-    return {"role": role, "login": login, "booth": booth or None, "ph": str(data.get("ph", ""))}
+    return {"role": role, "login": login, "booth": booth or None, "ph": str(data.get("ph", "")),
+            "must_change": must_change}
+
+
+def current_staff(request: Request, conn: sqlite3.Connection = Depends(get_db)) -> dict:
+    """``any_staff``, ale konto z hasłem startowym dostaje 403, dopóki nie ustawi własnego."""
+    staff = any_staff(request, conn)
+    if staff["must_change"]:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Najpierw ustaw własne hasło.")
+    return staff
 
 
 def optional_staff(request: Request, conn: sqlite3.Connection = Depends(get_db)) -> dict | None:

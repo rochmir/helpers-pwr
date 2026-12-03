@@ -202,13 +202,15 @@ def test_vote_bonuses_and_errors(admin, booth, monkeypatch):
     assert c.get("/api/cup/me").json()["claim"]["category"] == "nowy"
 
 
-def test_cup_deadline_blocks_vote_not_post(admin, booth, monkeypatch):
+def test_cup_deadline_blocks_vote_not_post(admin, booth, other_clients, monkeypatch):
+    from test_api import volunteer
+    v = volunteer(other_clients)
     c = voter()
     claim(c, booth)
     monkeypatch.setattr(config, "cup_closed", lambda: True)
     assert claim(voter(), booth, "nowy").status_code == 410
     assert c.post("/api/cup/vote", json={"faculty": "W4N", "study_year": "1"}).status_code == 410
-    assert admin.post("/api/volunteer/cup-qr", json={"category": "faktyczny", "booth_id": booth}).status_code == 410
+    assert v.post("/api/volunteer/cup-qr", json={"category": "faktyczny"}).status_code == 410
     assert claim(voter(), booth, "post").status_code == 200
 
 
