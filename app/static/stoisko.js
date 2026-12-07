@@ -121,4 +121,17 @@ function tickTimer() {
 }
 setInterval(tickTimer, 500);
 
+// Ekran stoiska nie może się wygaszać. Przeglądarka zwalnia blokadę po ukryciu karty, więc bierzemy ją ponownie
+// po powrocie; dotknięcie ekranu ponawia próbę, gdy za pierwszym razem odmówiła (np. oszczędzanie baterii).
+let wakeLock = null;
+async function keepAwake() {
+  if (!navigator.wakeLock || document.visibilityState !== 'visible' || (wakeLock && !wakeLock.released)) return;
+  try {
+    wakeLock = await navigator.wakeLock.request('screen');
+  } catch (e) { /* brak zgody systemu: zostaje domyślne wygaszanie */ }
+}
+document.addEventListener('visibilitychange', keepAwake);
+document.addEventListener('click', keepAwake);
+keepAwake();
+
 poll();
