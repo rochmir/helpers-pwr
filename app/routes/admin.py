@@ -513,6 +513,31 @@ def list_votes(limit: int = 50, _: dict = Depends(auth.require_admin), conn: sql
             "votes": [dict(r) | {"status_label": labels.get(r["study_year"], r["study_year"])} for r in rows]}
 
 
+class VoteEditIn(BaseModel):
+    faculty: str = Field(max_length=32)
+    category: str = Field(max_length=16)
+    study_year: str = Field(max_length=16)
+
+
+@router.patch("/votes/{vote_id}")
+def patch_vote(vote_id: int, body: VoteEditIn, _: dict = Depends(auth.require_admin),
+               conn: sqlite3.Connection = Depends(db.get_db)):
+    """Poprawia wydział, kategorię i status zgłoszenia (te same reguły co ``/api/cup/vote``). Czas, stoisko i dodatkowe
+    próby gracza zostają bez zmian."""
+    with db.tx(conn):
+        if conn.execute("SELECT 1 FROM donors_stats WHERE id=?", (vote_id,)).fetchone() is None:
+            raise HTTPException(404, "Nie ma takiego zgłoszenia.")
+        if not any(f["code"] == body.faculty for f in db.get_dictionary(conn)["faculties"]):
+            raise HTTPException(422, "Nieznany wydział.")
+        if body.study_year not in dict(config.STUDY_YEARS):
+            raise HTTPException(422, "Nieznany status.")
+        if body.category not in config.CUP_CATEGORIES:
+            raise HTTPException(422, "Nieznana kategoria.")
+        conn.execute("UPDATE donors_stats SET faculty=?, category=?, study_year=? WHERE id=?",
+                     (body.faculty, body.category, body.study_year, vote_id))
+    return {"ok": True}
+
+
 @router.delete("/votes/{vote_id}")
 def delete_vote(vote_id: int, _: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
     """Usuwa pomyłkowe zgłoszenie do statystyk (wiersz donors_stats)."""
@@ -530,9 +555,11 @@ def summary(date: str | None = None, _: dict = Depends(auth.require_admin),
     if date != "all" and not DATE_RE.match(date):
         raise HTTPException(422, "Data w formacie RRRR-MM-DD albo „all”.")
     total = conn.execute("SELECT COUNT(*) FROM donors_stats").fetchone()[0]
+    new_total = conn.execute("SELECT COUNT(*) FROM donors_stats WHERE category='nowy'").fetchone()[0]
     if date == "all":
         d = None
         registered = total
+        new = new_total
         players = conn.execute("SELECT COUNT(*) FROM game_sessions").fetchone()[0]
         g = conn.execute("SELECT COALESCE(SUM(rolls_count),0) r, COALESCE(SUM(matches_count),0) m FROM booths").fetchone()
         rolls, matches = g["r"], g["m"]
@@ -541,7 +568,9 @@ def summary(date: str | None = None, _: dict = Depends(auth.require_admin),
         start, end = config.day_bounds(d)
         registered = conn.execute("SELECT COUNT(*) FROM donors_stats WHERE created_at>=? AND created_at<?",
                                   (start, end)).fetchone()[0]
-        g = conn.execute("SELECT COUNT(*) p, COALESCE(SUM(attempts),0) r FROM game_attempts WHERE date=?", (d,)).fetchone()
+        new = conn.execute("SELECT COUNT(*) FROM donors_stats WHERE category='nowy' AND created_at>=? AND created_at<?",
+                           (start, end)).fetchone()[0]
+        g =conn.execute("SELECT COUNT(*) p, COALESCE(SUM(attempts),0) r FROM game_attempts WHERE date=?", (d,)).fetchone()
         players, rolls = g["p"], g["r"]
         matches = sum(1 for r in conn.execute("SELECT matched_at FROM genotype_history WHERE matched_at IS NOT NULL")
                       if config.warsaw_date(r["matched_at"]) == d)
@@ -550,7 +579,7 @@ def summary(date: str | None = None, _: dict = Depends(auth.require_admin),
     top = [f for f in eng["faculties"] if f["wz"] is not None and f["count"] > 0][:3] \
         or sorted((f for f in eng["faculties"] if f["count"] > 0), key=lambda f: -f["count"])[:3]
     return {"scope": "all" if d is None else "day", "date": date, "registered": registered,
-            "registered_total": total, "top": top, "wz": eng["overall"]["wz"],
+            "registered_total": total, "new": new, "new_total": new_total, "top": top, "wz": eng["overall"]["wz"],
             "wz_total": eng["overall"]["wz"] if d is None else stats.engagement(conn)["overall"]["wz"],
             "game": {"players": players, "rolls": rolls, "matches": matches}}
 

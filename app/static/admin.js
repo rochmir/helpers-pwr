@@ -93,7 +93,7 @@ $('#booths-body').addEventListener('click', async (ev) => {
 
 /** Rozwija pod wierszem stoiska dodatkowy wiersz rodzaju kind (zwija, gdy jest już otwarty; inny rodzaj zastępuje).
  *  Zwraca kontener albo null, gdy wiersz został zwinięty. */
-function toggleRowBox(btn, kind) {
+function toggleRowBox(btn, kind, span = 8) {
   const row = btn.closest('tr');
   const next = row.nextElementSibling;
   if (next && next.classList.contains('screen-row')) {
@@ -101,7 +101,7 @@ function toggleRowBox(btn, kind) {
     if (next.dataset.kind === kind) return null;
   }
   const box = h('div', { class: 'inline-form' });
-  row.after(h('tr', { class: 'screen-row', 'data-kind': kind }, h('td', { colspan: 8 }, box)));
+  row.after(h('tr', { class: 'screen-row', 'data-kind': kind }, h('td', { colspan: span }, box)));
   return box;
 }
 
@@ -355,6 +355,7 @@ $('#vol-body').addEventListener('click', async (ev) => {
 });
 
 let votesLimit = 50;
+let votesList = [];
 const VOTE_KINDS = { nowy: 'Nowy dawca', zarejestrowany: 'Zarejestrowany', faktyczny: 'Faktyczny' };
 
 async function loadVotes() {
@@ -362,6 +363,7 @@ async function loadVotes() {
     const r = await api('GET', '/api/admin/votes?limit=' + votesLimit);
     const body = $('#votes-body');
     body.textContent = '';
+    votesList = r.votes;
     $('#votes-count').textContent = 'Zgłoszeń: ' + r.total + (r.votes.length < r.total ? ' (widać ' + r.votes.length + ' najnowszych)' : '');
     $('#votes-more').hidden = r.votes.length >= r.total || votesLimit >= 5000;
     for (const v of r.votes) {
@@ -369,10 +371,63 @@ async function loadVotes() {
       body.append(h('tr', {},
         h('td', {}, formatDateTime(v.created_at)), h('td', {}, v.faculty), h('td', {}, VOTE_KINDS[v.category] || v.category),
         h('td', {}, v.status_label || '-'), h('td', {}, v.booth_name || '-'),
-        h('td', { class: 'actions' }, h('button', { class: 'btn btn-small btn-danger', type: 'button', 'data-vote': v.id, 'data-label': label }, icon('ti-trash'), 'Usuń'))));
+        h('td', { class: 'actions' },
+          h('button', { class: 'btn btn-small', type: 'button', 'data-vote-edit': v.id, title: 'Zmień wydział, rodzaj i status' }, icon('ti-pencil'), 'Edytuj'),
+          h('button', { class: 'btn btn-small btn-danger', type: 'button', 'data-vote': v.id, 'data-label': label }, icon('ti-trash'), 'Usuń'))));
     }
   });
 }
+
+/** Formularz poprawki zgłoszenia pod wierszem: wydział, rodzaj i status (listy jak na potwierdzeniu zgłoszenia). */
+async function toggleVoteEdit(btn) {
+  const box = toggleRowBox(btn, 'vote-edit', 6);
+  if (!box) return;
+  const v = votesList.find((x) => String(x.id) === btn.dataset.voteEdit);
+  if (!v) return;
+  await guard(async () => {
+    const dict = await api('GET', '/api/dictionary/faculties');
+    // Nieznana wartość (np. stary kod statusu) zostaje jako osobna opcja, żeby zapis po cichu nie zmienił jej na inną.
+    const select = (name, items, current) => {
+      const sel = h('select', { name, required: true });
+      for (const [value, text] of items) sel.append(h('option', { value }, text));
+      if (!items.some(([value]) => value === current)) sel.prepend(h('option', { value: current }, current));
+      sel.value = current;
+      return sel;
+    };
+    const faculty = select('faculty', dict.faculties.map((f) => [f.code, facultyLabel(f)]), v.faculty);
+    const category = select('category', Object.entries(VOTE_KINDS), v.category);
+    const studyYear = select('study_year', (dict.study_years || []).map((y) => [y.code, y.label]), v.study_year);
+    const form = h('form', { class: 'vote-edit', 'data-id': v.id },
+      h('div', { class: 'field-row' },
+        h('label', {}, 'Wydział', faculty), h('label', {}, 'Rodzaj', category)),
+      h('label', {}, 'Status', studyYear),
+      h('div', { class: 'copy-row' },
+        h('button', { class: 'btn btn-primary', type: 'submit' }, icon('ti-device-floppy'), 'Zapisz'),
+        h('button', { class: 'btn', type: 'button', 'data-vote-edit': 'cancel' }, 'Anuluj')));
+    box.append(form);
+    faculty.focus();
+  });
+}
+
+$('#votes-body').addEventListener('submit', async (ev) => {
+  const form = ev.target.closest('form.vote-edit');
+  if (!form) return;
+  ev.preventDefault();
+  const f = form.elements;
+  await guard(async () => {
+    await api('PATCH', '/api/admin/votes/' + encodeURIComponent(form.dataset.id),
+      { faculty: f.faculty.value, category: f.category.value, study_year: f.study_year.value });
+    await loadVotes();
+    setMessage(msg, 'Zapisano zmiany zgłoszenia.', 'ok');
+  });
+});
+
+$('#votes-body').addEventListener('click', (ev) => {
+  const edit = ev.target.closest('button[data-vote-edit]');
+  if (!edit) return;
+  if (edit.dataset.voteEdit === 'cancel') edit.closest('tr').remove();
+  else toggleVoteEdit(edit);
+});
 
 $('#votes-refresh').addEventListener('click', loadVotes);
 $('#votes-more').addEventListener('click', () => { votesLimit = Math.min(votesLimit * 4, 5000); loadVotes(); });

@@ -564,11 +564,11 @@ function socialBlocks(sm, compact, square = false) {
   const title = sm.scope === 'day' && sm.date ? dateLong(sm.date + 'T12:00:00') : 'Podsumowanie akcji';
   const blocks = [
     { t: 'title', text: title, size: 78 * k },
-    { t: 'hero', text: Number.isFinite(sm.registered) ? String(sm.registered) : 'Brak danych', size: (compact ? 150 : 210), color: C.red, mt: compact ? 6 : 20 },
-    { t: 'text', text: sm.scope === 'day' ? 'osób zgłoszonych tego dnia' : 'osób zgłoszonych w akcji', size: 46 * k, weight: '600', color: C.dark, mt: 0 },
+    { t: 'hero', text: Number.isFinite(sm.new) ? String(sm.new) : 'Brak danych', size: (compact ? 150 : 210), color: C.red, mt: compact ? 6 : 20 },
+    { t: 'text', text: 'nowo zarejestrowanych' + (square ? '\n' : ' ') + (sm.scope === 'day' ? 'tego dnia' : 'w akcji'), size: 46 * k, weight: '600', color: C.dark, mt: 0 },
   ];
-  if (sm.scope === 'day' && Number.isFinite(sm.registered_total)) {
-    blocks.push({ t: 'text', text: 'łącznie w akcji: ' + sm.registered_total, size: 40 * k, color: C.grey, mt: 6 });
+  if (sm.scope === 'day' && Number.isFinite(sm.new_total)) {
+    blocks.push({ t: 'text', text: 'łącznie w akcji: ' + sm.new_total, size: 40 * k, color: C.grey, mt: 6 });
   }
   // WZ z API w procentach; na grafice „na 1000 studentów” (x10, ta sama wartość)
   const num = (v) => fmtNum((Math.round(v * 1000) / 100).toFixed(2));

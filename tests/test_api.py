@@ -534,3 +534,62 @@ def test_admin_list_votes(admin, booth, other_clients):
     r = admin.get("/api/admin/votes?limit=1").json()
     assert r["total"] == 2 and [v["faculty"] for v in r["votes"]] == ["W13"] and r["votes"][0]["booth_name"] == "Budynek C-13"
     assert volunteer(other_clients).get("/api/admin/votes").status_code == 403
+
+
+def _first_vote(client, booth):
+    assert vote(client, booth, "nowy", "W4N", "1").status_code == 200
+    conn = db.connect()
+    row = conn.execute("SELECT id FROM donors_stats").fetchone()
+    conn.close()
+    return row["id"]
+
+
+def test_admin_patch_vote(admin, booth, client, other_clients):
+    vid = _first_vote(client, booth)
+    conn = db.connect()
+    before = tuple(conn.execute("SELECT created_at, booth_id FROM donors_stats WHERE id=?", (vid,)).fetchone())
+    bonus = conn.execute("SELECT bonus_attempts FROM game_sessions").fetchone()[0]
+    conn.close()
+    body = {"faculty": "W13", "category": "faktyczny", "study_year": "dr"}
+    assert admin.patch(f"/api/admin/votes/{vid}", json=body, headers=JSON).json() == {"ok": True}
+    conn = db.connect()
+    row = conn.execute("SELECT faculty, category, study_year, created_at, booth_id FROM donors_stats WHERE id=?",
+                       (vid,)).fetchone()
+    assert tuple(row) == ("W13", "faktyczny", "dr") + before
+    assert conn.execute("SELECT bonus_attempts FROM game_sessions").fetchone()[0] == bonus
+    conn.close()
+    v = admin.get("/api/admin/votes?limit=1").json()["votes"][0]
+    assert (v["faculty"], v["category"], v["study_year"], v["status_label"]) == ("W13", "faktyczny", "dr", "Szkoła doktorska")
+
+
+@pytest.mark.parametrize("field,value", [("faculty", "ZZZ"), ("study_year", "x"), ("category", "post")])
+def test_admin_patch_vote_invalid(admin, booth, client, field, value):
+    vid = _first_vote(client, booth)
+    body = {"faculty": "W13", "category": "zarejestrowany", "study_year": "2"} | {field: value}
+    assert admin.patch(f"/api/admin/votes/{vid}", json=body, headers=JSON).status_code == 422
+    assert admin.patch(f"/api/admin/votes/{vid}", json={"faculty": "W13"}, headers=JSON).status_code == 422
+    v = admin.get("/api/admin/votes?limit=1").json()["votes"][0]
+    assert (v["faculty"], v["category"], v["study_year"]) == ("W4N", "nowy", "1")
+
+
+def test_admin_patch_vote_404_and_roles(admin, booth, client, other_clients):
+    vid = _first_vote(client, booth)
+    body = {"faculty": "W13", "category": "nowy", "study_year": "1"}
+    assert admin.patch("/api/admin/votes/999999", json=body, headers=JSON).status_code == 404
+    assert volunteer(other_clients).patch(f"/api/admin/votes/{vid}", json=body, headers=JSON).status_code == 403
+    assert other_clients().patch(f"/api/admin/votes/{vid}", json=body, headers=JSON).status_code == 401
+
+
+def test_admin_summary_new_counts(admin, booth, client, other_clients):
+    assert vote(client, booth, "nowy", "W4N", "1").status_code == 200
+    assert vote_new(booth, "nowy", "W4N", "2").status_code == 200
+    assert vote_new(booth, "zarejestrowany", "W4N", "1").status_code == 200
+    s = admin.get(f"/api/admin/summary?date={config.today()}").json()
+    assert (s["registered"], s["new"], s["new_total"], s["registered_total"]) == (3, 2, 2, 3)
+    conn = db.connect()  # jeden „nowy” sprzed dnia: w dniu 1, w całej akcji nadal liczy się
+    conn.execute("UPDATE donors_stats SET created_at='2020-01-01T10:00:00Z' WHERE id=(SELECT MIN(id) FROM donors_stats)")
+    conn.close()
+    s = admin.get(f"/api/admin/summary?date={config.today()}").json()
+    assert (s["new"], s["new_total"]) == (1, 2)
+    a = admin.get("/api/admin/summary?date=all").json()
+    assert (a["new"], a["new_total"], a["registered"]) == (2, 2, 3)
