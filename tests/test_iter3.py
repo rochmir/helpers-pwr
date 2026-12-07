@@ -26,7 +26,7 @@ def set_clock(monkeypatch, dt):
 
 
 def test_win_odds_constant():
-    assert game.WIN_ONE_IN == 150
+    assert game.WIN_ONE_IN == 300
 
 
 # --- najlepszy wynik dnia -------------------------------------------------------
@@ -76,7 +76,7 @@ def test_cup_vote_without_session_creates_one(admin, booth, other_clients):
     conn.close()
 
 
-def test_bonus_is_spent_after_the_daily_pool_then_429(admin, booth, other_clients, monkeypatch):
+def test_bonus_is_spent_before_the_daily_pool_then_429(admin, booth, other_clients, monkeypatch):
     p = other_clients()
     new_session(p, booth)
     vote(p, booth)   # +10
@@ -84,7 +84,7 @@ def test_bonus_is_spent_after_the_daily_pool_then_429(admin, booth, other_client
     for i in range(15):
         d = roll(p, booth).json()
         seen.append((d["attempts_left"], d["booth_left"], d["bonus_attempts"]))
-    assert seen[0] == (14, 4, 10) and seen[4] == (10, 0, 10) and seen[5] == (9, 0, 9) and seen[-1] == (0, 0, 0)
+    assert seen[0] == (14, 5, 9) and seen[9] == (5, 5, 0) and seen[10] == (4, 4, 0) and seen[-1] == (0, 0, 0)
     r = roll(p, booth)
     assert r.status_code == 429 and r.json()["attempts_left"] == 0
     # kolejny dzień: pula 5 wraca, a zużyty bonus nie
@@ -94,6 +94,16 @@ def test_bonus_is_spent_after_the_daily_pool_then_429(admin, booth, other_client
     for _ in range(5):
         assert roll(p, booth).status_code == 200
     assert roll(p, booth).status_code == 429
+
+
+def test_two_rolls_spend_bonus_not_pool(admin, booth, other_clients):
+    p = other_clients()
+    new_session(p, booth)
+    vote(p, booth)   # +10
+    roll(p, booth)
+    roll(p, booth)
+    me = p.get("/api/game/me").json()
+    assert me["bonus_attempts"] == 8 and me["booth_left"] == 5
 
 
 def test_actual_vote_gives_twenty(admin, booth, other_clients):

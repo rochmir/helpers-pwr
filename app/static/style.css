@@ -730,10 +730,27 @@ body:has(dialog[open]) { overflow: hidden; }
 @media (min-width: 768px) { .dlg-body { padding: 3.4rem; } }
 .dlg-cert .privacy + .btn { margin-top: 2rem; }
 
+/* okno startowe: pionowe slajdy (przesuniecie w gore = dalej), na telefonie na caly ekran */
+.dlg-pager { width: 100%; max-width: 100%; height: 100vh; height: 100dvh; max-height: 100vh; max-height: 100dvh; margin: 0; border: 0; border-radius: 0; overflow: hidden; }
+.dlg-pager[open] { display: flex; flex-direction: column; }
+.pager { position: relative; flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; outline: none; }
+/* min-height, nie height: za wysoki slajd rosnie i da sie go przewinac w calosci */
+.slide { display: flex; flex-direction: column; justify-content: center; min-height: 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+.slide > * { flex-shrink: 0; }
+.slide > h3:first-child { margin-top: 0; }
+.pager-foot { flex: none; padding: .8rem 2.2rem 1.2rem; }
+.pager-foot .btn-block { margin-top: .8rem; }
+.pager-dots { display: flex; justify-content: center; gap: .8rem; }
+.pager-dots span { width: .8rem; height: .8rem; border-radius: 50%; background: var(--grey-light); }
+.pager-dots span.on { background: var(--primary); }
+@media (min-width: 600px) and (min-height: 600px) {
+  .dlg-pager { width: 56rem; height: min(68rem, calc(100vh - 3.2rem)); height: min(68rem, calc(100dvh - 3.2rem)); margin: auto; border: .2rem solid var(--grey-light); border-radius: var(--radius-card); }
+}
+
 /* okno startowe: zgoda przyciskiem */
-.consent-block { margin-top: 2rem; padding-top: 1.6rem; border-top: .2rem solid var(--grey-light); }
 .consent-block .consent-text { font-size: 1.5rem; line-height: 2.2rem; margin: 0 0 .6rem; }
 .consent-block .msg { margin: 1.4rem 0 0; }
+.consent-block #consent-changed { margin: 0 0 1.4rem; }
 .consent-block .btn-block { margin-top: 1.6rem; }
 
 /* ---------- dokumenty prawne (/dokumenty) i edytor w panelu ---------- */

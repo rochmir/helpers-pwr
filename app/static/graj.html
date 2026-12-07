@@ -132,7 +132,7 @@
 
   <section id="win-section" class="card" hidden>
     <h2><i class="ti ti-trophy" aria-hidden="true"></i> Genotyp 10/10!</h2>
-    <p>Jesteś bliźniakiem genetycznym! W symulatorze szansa na to wynosiła 1 do 150. W rzeczywistości szansa na bliźniaka genetycznego to około 1 do 1 000 000.</p>
+    <p>Jesteś bliźniakiem genetycznym! W symulatorze szansa na to wynosiła 1 do 300. W rzeczywistości szansa na bliźniaka genetycznego to około 1 do 1 000 000.</p>
     <div class="code-box win-token-box">
       <p class="title3">Twój Token Losu</p>
       <div class="code-big" id="win-token">-</div>
@@ -157,28 +157,43 @@
 </div>
 </main>
 
-<dialog id="intro-dialog" class="dlg" aria-labelledby="intro-title">
-  <div class="dlg-body">
-    <h2 id="intro-title"><i class="ti ti-dna-2" aria-hidden="true"></i> Zanim sprawdzisz parametry</h2>
-    <h3>Co to jest zgodność HLA</h3>
-    <p>HLA to białka na powierzchni komórek, po których układ odpornościowy rozpoznaje, co jest własne, a co obce. Przy przeszczepieniu szpiku geny HLA Dawcy i pacjenta muszą być jak najbardziej zgodne. Geny HLA bada się dopiero po rejestracji w bazie Dawców.</p>
-    <p>Symulator HLA jest tylko narzędziem edukacyjnym i nic nie mówi o Twojej prawdziwej zgodności.</p>
-    <h3>Zasady</h3>
-    <ul class="dots">
-      <li>Losujesz 10 pozycji i porównujesz je ze wzorem stoiska.</li>
-      <li>Masz 5 prób na dobę na każdym stanowisku. Na innym stanowisku dostajesz kolejne 5 prób.</li>
-      <li>Dodatkowe próby: opublikuj post lub story z oznaczeniem Samorządu Studenckiego PWr i dkms_pl (Facebook, Instagram lub TikTok), pokaż go wolontariuszowi i dostaniesz kod na 5 dodatkowych prób. Dodatkowe próby wykorzystujesz po wyczerpaniu 5 prób na stanowisku i nie znikają o północy.</li>
-      <li>Udział w symulatorze i w konkursie jest bezpłatny i nie zależy od rejestracji w bazie dawców szpiku.</li>
-      <li>Za 10/10 dostajesz certyfikat z Tokenem Losu. Osoby pełnoletnie (18+) mogą z nim wziąć udział w konkursie na hasło obalające mit o dawstwie szpiku. Nagrody są wyłącznie za najlepsze hasła.</li>
-    </ul>
-    <div id="consent-block" class="consent-block" hidden>
+<dialog id="intro-dialog" class="dlg dlg-pager" aria-labelledby="intro-title">
+  <div class="pager" id="intro-pager">
+    <section class="slide dlg-body">
+      <h2 id="intro-title"><i class="ti ti-dna-2" aria-hidden="true"></i> Zanim sprawdzisz parametry</h2>
+      <h3>Co to jest zgodność HLA</h3>
+      <p>HLA to białka na powierzchni komórek, po których układ odpornościowy rozpoznaje, co jest własne, a co obce. Przy przeszczepieniu szpiku geny HLA Dawcy i pacjenta muszą być jak najbardziej zgodne. Geny HLA bada się dopiero po rejestracji w bazie Dawców.</p>
+      <p>Symulator HLA jest tylko narzędziem edukacyjnym i nic nie mówi o Twojej prawdziwej zgodności.</p>
+      <button class="btn btn-primary btn-lg btn-block slide-next" type="button">Dalej <i class="ti ti-chevron-down" aria-hidden="true"></i></button>
+    </section>
+    <section class="slide dlg-body">
+      <h3>Zasady</h3>
+      <ul class="dots">
+        <li>Losujesz 10 pozycji i porównujesz je ze wzorem stoiska.</li>
+        <li>Masz 5 prób na dobę na każdym stanowisku. Na innym stanowisku dostajesz kolejne 5 prób.</li>
+        <li>Dodatkowe próby: opublikuj post lub story z oznaczeniem Samorządu Studenckiego PWr i dkms_pl (Facebook, Instagram lub TikTok), pokaż go wolontariuszowi i dostaniesz kod na 5 dodatkowych prób. Dodatkowe próby wykorzystujesz w pierwszej kolejności, przed 5 próbami na stanowisku, i nie znikają o północy.</li>
+      </ul>
+      <button class="btn btn-primary btn-lg btn-block slide-next" type="button">Dalej <i class="ti ti-chevron-down" aria-hidden="true"></i></button>
+    </section>
+    <section class="slide dlg-body">
+      <h3>Udział i konkurs</h3>
+      <ul class="dots">
+        <li>Udział w symulatorze i w konkursie jest bezpłatny i nie zależy od rejestracji w bazie dawców szpiku.</li>
+        <li>Za 10/10 dostajesz certyfikat z Tokenem Losu. Osoby pełnoletnie (18+) mogą z nim wziąć udział w konkursie na hasło obalające mit o dawstwie szpiku. Nagrody są wyłącznie za najlepsze hasła.</li>
+      </ul>
+      <button class="btn btn-primary btn-lg btn-block slide-next" type="button">Dalej <i class="ti ti-chevron-down" aria-hidden="true"></i></button>
+    </section>
+    <section id="consent-block" class="slide dlg-body consent-block" hidden>
       <p id="consent-changed" class="msg msg-info" role="status" hidden>Dokumenty zmieniły się od Twojej ostatniej zgody. Przeczytaj je i zaakceptuj ponownie.</p>
       <p class="consent-text" id="consent-text">Naciskając przycisk, akceptujesz <a href="/dokumenty/regulamin-konkursu" target="_blank" rel="noopener">regulamin konkursu</a> <span class="consent-date" id="consent-date-terms"></span> i <a href="/dokumenty/polityka-prywatnosci" target="_blank" rel="noopener">politykę prywatności</a> <span class="consent-date" id="consent-date-privacy"></span>  oraz zgadzasz się na zapisanie w przeglądarce ciasteczka sesji.</p>
       <p class="hint">Limit prób liczymy po losowym identyfikatorze sesji w ciasteczku <code>hp_game</code>. Nie używamy fingerprintingu ani danych osobowych.</p>
       <div id="start-msg" class="msg" role="alert" hidden></div>
       <button class="btn btn-primary btn-lg btn-block" id="start-btn" type="button"><i class="ti ti-player-play" aria-hidden="true"></i> Zaakceptuj i sprawdź parametry</button>
-    </div>
-    <button class="btn btn-inverted btn-lg btn-block" id="intro-ok" type="button" hidden>Zamknij</button>
+    </section>
+  </div>
+  <div class="pager-foot">
+    <div class="pager-dots" id="intro-dots" aria-hidden="true"></div>
+    <button class="btn btn-inverted btn-block" id="intro-ok" type="button" hidden>Zamknij</button>
   </div>
 </dialog>
 

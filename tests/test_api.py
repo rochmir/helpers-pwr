@@ -75,7 +75,7 @@ def test_session_and_roll(client, booth, other_clients):
     r = client.post("/api/game/roll", json={"booth_id": booth})
     assert r.status_code == 200
     d = r.json()
-    assert 5 <= d["matches"] <= 9 and d["win"] is False and d["attempts_left"] == 4
+    assert 0 <= d["matches"] <= 9 and d["win"] is False and d["attempts_left"] == 4
     assert len(d["player_genotype"]) == 10 and len(d["booth_genotype"]) == 10
     me = client.get("/api/game/me").json()
     assert me["attempts_left"] == 4 and me["has_won"] is False and me["best_today"] == d["matches"] == d["best_today"]

@@ -173,9 +173,9 @@ def _roll(conn: sqlite3.Connection, sid: str, booth_id: str) -> dict:
         bonus = sess["bonus_attempts"]
         if pool <= 0 and bonus <= 0:
             raise _LimitReached
-        # Najpierw pula stanowiska (5 na dobę), potem dodatkowe próby (w tej samej transakcji). Wiersz dnia zawsze
-        # istnieje (do best); licznik puli idzie do booth_plays.
-        from_pool = 1 if pool > 0 else 0
+        # Najpierw dodatkowe próby (bonus), dopiero potem pula stanowiska (5 na dobę). Wiersz dnia zawsze
+        # istnieje (do best); licznik puli idzie do booth_plays. Z puli schodzimy tylko gdy bonus = 0.
+        from_pool = 1 if bonus <= 0 else 0
         # Każdy rzut (także z puli dodatkowej) liczy się do rolls dnia w podsumowaniu; limit puli to booth_plays.
         conn.execute("INSERT INTO game_attempts(session_id,date,attempts) VALUES(?,?,1) "
                      "ON CONFLICT(session_id,date) DO UPDATE SET attempts=attempts+1", (sid, today))

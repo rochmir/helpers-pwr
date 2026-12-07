@@ -22,8 +22,9 @@ def test_weight_distribution():
     rng = random.Random(2)
     n = 20000
     c = Counter(game.pick_matches(rng) for _ in range(n))
+    total = sum(game.MATCH_WEIGHTS.values())
     for k, w in game.MATCH_WEIGHTS.items():
-        assert abs(c[k] / n * 100 - w) < 2, (k, c[k] / n)
+        assert abs(c[k] / n - w / total) < 0.02, (k, c[k] / n)
     assert set(c) == set(game.MATCH_WEIGHTS)
 
 
@@ -31,7 +32,7 @@ def test_roll_never_full_match():
     rng = random.Random(3)
     for _ in range(500):
         k, g = game.roll("0123012301", rng)
-        assert 5 <= k <= 9 and count_matches("0123012301", g) == k
+        assert 0 <= k <= 9 and count_matches("0123012301", g) == k
 
 
 def test_new_genotype_unique():

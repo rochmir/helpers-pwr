@@ -33,15 +33,15 @@ def test_pool_per_session_and_booth_and_day(admin, booth, monkeypatch):
     assert roll(a, booth).status_code == 200            # następny dzień: pula wraca
 
 
-def test_bonus_after_pool_survives_midnight(admin, booth, monkeypatch):
+def test_bonus_survives_midnight(admin, booth, monkeypatch):
     a = voter()
     new_session(a, booth)
     vote(a, booth)                                       # +10
     for _ in range(5):
         roll(a, booth)
-    assert roll(a, booth).json()["bonus_attempts"] == 9
+    assert a.get("/api/game/me").json()["bonus_attempts"] == 5
     monkeypatch.setattr(config, "today", lambda: "2099-01-01")
-    assert a.get("/api/game/me").json()["bonus_attempts"] == 9
+    assert a.get("/api/game/me").json()["bonus_attempts"] == 5
 
 
 def test_cookie_only_and_flags(client, booth, monkeypatch):

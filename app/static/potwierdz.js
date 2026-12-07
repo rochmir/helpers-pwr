@@ -36,7 +36,7 @@ function showForm(info) {
 function showPost(r) {
   setMessage(msg, '');
   $('#post-text').textContent = 'Masz ' + r.bonus_attempts_granted + ' dodatkowych prób w HLA Match Maker'
-    + (r.booth_name ? ' (stoisko: ' + r.booth_name + ')' : '') + '. Dodatkowe próby wykorzystujesz po wyczerpaniu 5 prób na dobę na danym stanowisku i nie znikają o północy.';
+    + (r.booth_name ? ' (stoisko: ' + r.booth_name + ')' : '') + '. Dodatkowe próby wykorzystujesz najpierw, przed 5 próbami na dobę danego stanowiska, i nie znikają o północy.';
   if (r.play_path) $('#post-play').href = r.play_path;
   showOnly('post-done');
 }
@@ -148,7 +148,7 @@ form.addEventListener('submit', (ev) => {
       + '. Twój wydział jest już w statystykach akcji. Poniżej Twój certyfikat.';
     if (r.bonus_attempts_granted) {
       $('#bonus-title').textContent = 'Masz ' + r.bonus_attempts_granted + ' dodatkowych prób w HLA Match Maker';
-      $('#bonus-text').textContent = 'To podziękowanie za zgłoszenie do statystyk akcji. Dodatkowe próby wykorzystujesz po wyczerpaniu 5 prób na dobę na danym stanowisku i nie znikają o północy.';
+      $('#bonus-text').textContent = 'To podziękowanie za zgłoszenie do statystyk akcji. Dodatkowe próby wykorzystujesz najpierw, przed 5 próbami na dobę danego stanowiska, i nie znikają o północy.';
       if (r.play_path) $('#bonus-play').href = r.play_path;
       $('#bonus-box').hidden = false;
     }

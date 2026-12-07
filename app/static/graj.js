@@ -240,6 +240,25 @@ async function showBoothList() {
 const introDlg = $('#intro-dialog');
 const endDlg = $('#end-dialog');
 const startMsg = $('#start-msg');
+const pager = $('#intro-pager');
+const dots = $('#intro-dots');
+const slides = () => Array.from(pager.children).filter((s) => !s.hidden);
+
+/** Kropki postepu: aktywny jest ostatni slajd, ktorego poczatek minal srodek ekranu. */
+function markSlide() {
+  const mid = pager.scrollTop + pager.clientHeight / 2;
+  const current = slides().filter((s) => s.offsetTop <= mid).length - 1;
+  Array.from(dots.children).forEach((d, i) => d.classList.toggle('on', i === current));
+}
+
+pager.addEventListener('scroll', markSlide, { passive: true });
+pager.addEventListener('click', (ev) => {
+  const btn = ev.target.closest('.slide-next');
+  if (!btn) return;
+  const list = slides();
+  const next = list[list.indexOf(btn.parentElement) + 1];
+  if (next) pager.scrollTo({ top: next.offsetTop, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+});
 let introMode = null; // 'consent' (obowiazkowe, bez zamykania) albo 'preview' (same zasady)
 
 /** Okno startowe. consent: zasady + zgoda, nie da sie go zamknac bez akceptacji; preview: sam podglad. */
@@ -249,8 +268,16 @@ function openIntro(mode) {
   $('#consent-block').hidden = mode !== 'consent';
   $('#intro-ok').hidden = mode === 'consent';
   setMessage(startMsg, '');
+  const list = slides();
+  // ostatni widoczny slajd nie ma "Dalej" (w podgladzie nie ma slajdu zgody)
+  list.forEach((s, i) => {
+    const next = s.querySelector('.slide-next');
+    if (next) next.hidden = i === list.length - 1;
+  });
+  dots.replaceChildren(...list.map(() => h('span')));
   introDlg.showModal();
-  introDlg.scrollTop = 0;
+  pager.scrollTop = 0;
+  markSlide();
 }
 
 // Esc i ponowne otwarcie: w trybie zgody okno zostaje (Chrome po drugim Esc zamyka mimo cancel).
@@ -440,6 +467,7 @@ $('#start-btn').addEventListener('click', async () => {
     setMessage(startMsg, e.detail || e.message, 'error');
     btn.disabled = false;
     busy = false;
+    btn.scrollIntoView({ block: 'nearest' }); // komunikat moze zepchnac przycisk pod krawedz
     return;
   }
   introMode = null;
