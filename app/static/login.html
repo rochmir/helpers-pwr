@@ -275,6 +275,14 @@
     <section id="votes-section" class="card">
       <h2>Zgłoszenia do statystyk</h2>
       <details class="help"><summary><i class="ti ti-help-circle" aria-hidden="true"></i> Pomoc</summary><p class="hint">Najnowsze na górze. Usunięcie od razu zmienia statystyki i nie da się go cofnąć. Student, którego zgłoszenie usuniesz, nie wyśle go ponownie z tej samej przeglądarki i zachowuje dodatkowe próby.</p></details>
+      <form id="vote-add-form">
+        <div class="field-row">
+          <label>Stoisko<select name="booth_id" id="vote-add-booth" required></select></label>
+          <label>Rodzaj<select name="category" id="vote-add-category" required></select></label>
+        </div>
+        <button class="btn btn-small btn-primary" type="submit"><i class="ti ti-plus" aria-hidden="true"></i> Dodaj zgłoszenie</button>
+        <p class="hint">Wydział i status zapiszą się jako „Inne”.</p>
+      </form>
       <p class="status-line" id="votes-count">-</p>
       <div class="table-wrap">
       <table class="table" id="votes-table">

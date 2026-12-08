@@ -580,6 +580,22 @@ def test_admin_patch_vote_404_and_roles(admin, booth, client, other_clients):
     assert other_clients().patch(f"/api/admin/votes/{vid}", json=body, headers=JSON).status_code == 401
 
 
+def test_admin_add_vote(admin, booth, client, other_clients):
+    conn = db.connect()
+    booth_id = conn.execute("SELECT id FROM booths").fetchone()[0]
+    conn.close()
+    body = {"booth_id": booth_id, "category": "nowy"}
+    assert admin.post("/api/admin/votes", json=body, headers=JSON).json() == {"ok": True}
+    v = admin.get("/api/admin/votes").json()["votes"][0]
+    assert (v["faculty"], v["study_year"], v["category"]) == ("INNE", "inny", "nowy")
+    # edycja rodzaju przy niezmienionym statusie „inny”
+    edit = {"faculty": "INNE", "category": "faktyczny", "study_year": "inny"}
+    assert admin.patch(f"/api/admin/votes/{v['id']}", json=edit, headers=JSON).status_code == 200
+    for bad in ({"booth_id": "nie-ma"}, {"category": "post"}):
+        assert admin.post("/api/admin/votes", json=body | bad, headers=JSON).status_code == 422
+    assert volunteer(other_clients).post("/api/admin/votes", json=body, headers=JSON).status_code == 403
+
+
 def test_admin_summary_new_counts(admin, booth, client, other_clients):
     assert vote(client, booth, "nowy", "W4N", "1").status_code == 200
     assert vote_new(booth, "nowy", "W4N", "2").status_code == 200

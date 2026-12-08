@@ -41,7 +41,7 @@ Ranga jest czytana z bazy przy każdym żądaniu, więc degradacja i reset hasł
 |---|---|---|
 | Wybór stoiska po zalogowaniu (z potwierdzeniem) | tak | tak |
 | Infopack (zwinięty nad panelem) | czyta | czyta i edytuje |
-| Lista zgłoszeń do statystyk, edycja (wydział, rodzaj, status) i usuwanie | nie | tak |
+| Lista zgłoszeń do statystyk, ręczne dodawanie (stoisko, rodzaj; wydział „Inne”), edycja (wydział, rodzaj, status) i usuwanie | nie | tak |
 | Kod QR do zgłoszenia (4 kategorie: nowy, zarejestrowany, faktyczny, post) | tylko wybrane stoisko | każde stoisko |
 | Ekran stoiska `/stoisko/{id}` (wymaga zalogowania; bez sesji przekierowanie na `/login?next=...`) | tak | tak |
 | Stały link publicznego ekranu `/ekran/{token}` (bez logowania; tworzy i rotuje admin w panelu) | nie | tak |

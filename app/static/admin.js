@@ -54,6 +54,10 @@ async function loadBooths() {
           act('edit', 'ti-pencil', 'Edytuj', 'Nazwa, budynek, termin i godziny'), more)));
     }
     fillBoothSelects();
+    const voteBooth = $('#vote-add-booth');
+    const chosen = voteBooth.value;
+    voteBooth.replaceChildren(h('option', { value: '' }, 'Wybierz stoisko'), ...booths.map((b) => h('option', { value: b.id }, b.name)));
+    voteBooth.value = booths.some((b) => b.id === chosen) ? chosen : '';
   });
 }
 
@@ -357,6 +361,21 @@ $('#vol-body').addEventListener('click', async (ev) => {
 let votesLimit = 50;
 let votesList = [];
 const VOTE_KINDS = { nowy: 'Nowy dawca', zarejestrowany: 'Zarejestrowany', faktyczny: 'Faktyczny' };
+
+for (const [value, text] of Object.entries(VOTE_KINDS)) $('#vote-add-category').append(h('option', { value }, text));
+
+$('#vote-add-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const f = ev.target.elements;
+  const btn = ev.target.querySelector('button');
+  btn.disabled = true;
+  await guard(async () => {
+    await api('POST', '/api/admin/votes', { booth_id: f.booth_id.value, category: f.category.value });
+    await Promise.all([loadVotes(), loadBooths()]);
+    setMessage(msg, 'Dodano zgłoszenie.', 'ok');
+  });
+  btn.disabled = false;
+});
 
 async function loadVotes() {
   await guard(async () => {

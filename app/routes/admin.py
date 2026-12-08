@@ -508,9 +508,27 @@ def list_votes(limit: int = 50, _: dict = Depends(auth.require_admin), conn: sql
     rows = conn.execute("SELECT d.id, d.faculty, d.category, d.study_year, d.created_at, b.name AS booth_name "
                         "FROM donors_stats d LEFT JOIN booths b ON b.id=d.booth_id ORDER BY d.id DESC LIMIT ?",
                         (max(1, min(limit, 5000)),))
-    labels = dict(config.STUDY_YEARS)
+    labels = dict(config.STUDY_YEARS) | {"inny": "Inne"}
     return {"total": conn.execute("SELECT COUNT(*) FROM donors_stats").fetchone()[0],
             "votes": [dict(r) | {"status_label": labels.get(r["study_year"], r["study_year"])} for r in rows]}
+
+
+class VoteAddIn(BaseModel):
+    booth_id: str = Field(max_length=64)
+    category: str = Field(max_length=16)
+
+
+@router.post("/votes")
+def add_vote(body: VoteAddIn, _: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
+    """Zgłoszenie dopisane ręcznie przez admina: stoisko i kategoria; wydział i status zawsze „Inne”."""
+    with db.tx(conn):
+        if conn.execute("SELECT 1 FROM booths WHERE id=?", (body.booth_id,)).fetchone() is None:
+            raise HTTPException(422, "Nieznane stoisko.")
+        if body.category not in config.CUP_CATEGORIES:
+            raise HTTPException(422, "Nieznana kategoria.")
+        conn.execute("INSERT INTO donors_stats(faculty,created_at,category,study_year,booth_id) VALUES(?,?,?,?,?)",
+                     (db.OTHER_FACULTY["code"], config.now_iso(), body.category, "inny", body.booth_id))
+    return {"ok": True}
 
 
 class VoteEditIn(BaseModel):
@@ -525,11 +543,12 @@ def patch_vote(vote_id: int, body: VoteEditIn, _: dict = Depends(auth.require_ad
     """Poprawia wydział, kategorię i status zgłoszenia (te same reguły co ``/api/cup/vote``). Czas, stoisko i dodatkowe
     próby gracza zostają bez zmian."""
     with db.tx(conn):
-        if conn.execute("SELECT 1 FROM donors_stats WHERE id=?", (vote_id,)).fetchone() is None:
+        row = conn.execute("SELECT study_year FROM donors_stats WHERE id=?", (vote_id,)).fetchone()
+        if row is None:
             raise HTTPException(404, "Nie ma takiego zgłoszenia.")
         if not any(f["code"] == body.faculty for f in db.get_dictionary(conn)["faculties"]):
             raise HTTPException(422, "Nieznany wydział.")
-        if body.study_year not in dict(config.STUDY_YEARS):
+        if body.study_year != row["study_year"] and body.study_year not in dict(config.STUDY_YEARS):
             raise HTTPException(422, "Nieznany status.")
         if body.category not in config.CUP_CATEGORIES:
             raise HTTPException(422, "Nieznana kategoria.")
@@ -609,7 +628,7 @@ def export_csv(set: str = "punkty", _: dict = Depends(auth.require_admin), conn:
     (długi format; nieznany kod statusu = sam kod)."""
     if set == "zestawienie":
         names = {f["code"]: f["name"] for f in db.get_dictionary(conn)["faculties"]}
-        labels = dict(config.STUDY_YEARS)
+        labels = dict(config.STUDY_YEARS) | {"inny": "Inne"}
         rows = conn.execute("SELECT faculty, category, study_year, COUNT(*) n FROM donors_stats "
                             "GROUP BY faculty, category, study_year ORDER BY faculty, category, study_year").fetchall()
         return _csv([[r["faculty"], names.get(r["faculty"], r["faculty"]), r["category"], r["study_year"],
