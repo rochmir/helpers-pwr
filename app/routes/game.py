@@ -98,7 +98,7 @@ def booth_state(booth_id: str, staff: dict | None = Depends(auth.optional_staff)
     if b is None:
         raise HTTPException(404, "Nie ma takiego stoiska.")
     # Ważny link do gry dostaje tylko personel tego stoiska (albo admin); publicznie go nie ma.
-    return _booth_state(b, bool(staff and (staff["role"] == "admin" or staff.get("booth") == b["id"])))
+    return _booth_state(b, bool(staff and (staff["role"] != "volunteer" or staff.get("booth") == b["id"])))
 
 
 @router.get("/api/screen/{token}/state")

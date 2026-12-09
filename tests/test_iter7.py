@@ -185,7 +185,7 @@ def test_one_vote_per_session(admin, booth, other_clients, conn):
 def test_vote_records_only_allowed_fields(admin, booth, client, conn):
     assert vote(client, booth, "faktyczny", "W13", "2").status_code == 200
     row = conn.execute("SELECT * FROM donors_stats").fetchone()
-    assert set(row.keys()) == {"id", "faculty", "created_at", "category", "study_year", "booth_id"}
+    assert set(row.keys()) == {"id", "faculty", "created_at", "category", "study_year", "booth_id", "closure"}
     assert (row["faculty"], row["category"], row["study_year"], row["booth_id"]) == ("W13", "faktyczny", "2", booth)
     # sesja nie wskazuje głosu, a dane głosu nie wskazują sesji
     sid_row = conn.execute("SELECT * FROM game_sessions").fetchone()
@@ -297,7 +297,7 @@ def test_migration_from_iteration_6_keeps_data_and_is_idempotent(tmp_path, monke
         cols = lambda t: {r[1] for r in conn.execute(f"PRAGMA table_info({t})")}
         names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master")}
         assert not {"actual_donor_cards", "donors_stats_new"} & names and "promo_codes" in names
-        assert cols("donors_stats") == {"id", "faculty", "created_at", "category", "study_year", "booth_id"}
+        assert cols("donors_stats") == {"id", "faculty", "created_at", "category", "study_year", "booth_id", "closure"}
         assert "bonus_attempts" in cols("game_sessions") and "card_hash" not in cols("registration_codes")
         assert not {"device_key", "device_ext_key"} & cols("game_sessions")
         assert {"cup_voted", "cup_claim_booth", "cup_claim_category", "cup_claim_until", "post_bonus_date"} <= cols("game_sessions")
@@ -635,7 +635,7 @@ def test_migration_after_old_version_keeps_cup_votes(tmp_path, monkeypatch):
         conn = db.connect()
         cols = {r[1] for r in conn.execute("PRAGMA table_info(donors_stats)")}
         names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master")}
-        assert cols == {"id", "faculty", "created_at", "category", "study_year", "booth_id"}
+        assert cols == {"id", "faculty", "created_at", "category", "study_year", "booth_id", "closure"}
         assert not {"actual_donor_cards", "raffle_draws", "donors_stats_new"} & names
         rows = [tuple(r) for r in conn.execute("SELECT faculty, created_at, category, study_year, booth_id FROM donors_stats ORDER BY id")]
         assert rows == [("W4N", "2026-11-03T10:00:00+01:00", "faktyczny", "1", "c13"),

@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="/static/fonts/fonts.css">
 <link rel="stylesheet" href="/static/vendor/tabler-icons.min.css">
 <link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/stats-admin.css">
 </head>
 <body class="page-login">
 <header class="site-header">
@@ -137,6 +138,33 @@
       </div>
     </details>
 
+    <button class="btn btn-inverted btn-block" id="close-day-btn" type="button"><i class="ti ti-flag-check" aria-hidden="true"></i> Zakończ dzień</button>
+    <p class="hint" id="close-day-state" hidden></p>
+
+    <dialog id="close-dialog" class="dlg" aria-labelledby="close-title">
+      <div class="dlg-body">
+        <h2 id="close-title">Zakończ dzień</h2>
+        <form id="close-form">
+          <div id="close-step1">
+            <p class="lead">W systemie jest dziś: <strong id="close-system">0</strong> nowo zarejestrowanych dawców.</p>
+            <label for="close-count">Ile pakietów (nowych dawców) masz dziś zebranych na stoisku?</label>
+            <input type="number" id="close-count" inputmode="numeric" min="0" max="10000" step="1" required>
+            <p class="msg msg-info" id="close-more" hidden></p>
+            <p class="msg msg-error" id="close-less" hidden>Wpisano mniej niż jest w systemie. Sprawdź liczbę jeszcze raz.</p>
+            <button class="btn btn-primary btn-lg btn-block" id="close-next" type="submit">Dalej</button>
+          </div>
+          <div id="close-step2" hidden>
+            <p class="lead">Czy na pewno chcesz zakończyć dzień z liczbą <strong id="close-confirm-count"></strong>?</p>
+            <p class="hint">Liczba trafi do administratora do zatwierdzenia. Możesz ją później poprawić, zamykając dzień ponownie.</p>
+            <button class="btn btn-primary btn-lg btn-block" id="close-confirm" type="submit">Tak, zakończ dzień</button>
+            <button class="btn btn-inverted btn-block" id="close-back" type="button">Wstecz</button>
+          </div>
+          <p class="msg msg-error" id="close-err" role="alert" hidden></p>
+        </form>
+        <button class="btn btn-inverted btn-block" id="close-cancel" type="button">Anuluj</button>
+      </div>
+    </dialog>
+
   </div>
   <div id="admin-part" hidden>
     <div class="row">
@@ -171,7 +199,7 @@
         </div>
         <button class="btn btn-primary" type="submit"><i class="ti ti-plus" aria-hidden="true"></i> Utwórz stoisko</button>
       </form>
-      <div class="inline-form">
+      <div class="inline-form" data-admin-only>
         <h3>Liczniki symulatora</h3>
         <p class="hint">Zerowanie przywraca 0 prób i 0 trafień 10/10 na wszystkich stanowiskach (np. po testach przed akcją). Jedno stanowisko wyzerujesz w menu „Więcej” w jego wierszu. Zgłoszenia do statystyk, tokeny trafień i limity prób graczy zostają. Dzienne podsumowania i grafiki liczą próby z historii gry, więc zerowanie ich nie zmienia (pełne czyszczenie danych testowych jest w narzędziach testowych).</p>
         <button class="btn btn-danger" type="button" id="reset-all-stats"><i class="ti ti-eraser" aria-hidden="true"></i> Wyzeruj liczniki wszystkich stanowisk</button>
@@ -188,14 +216,14 @@
     <section id="volunteers-section" class="card">
       <h2>Konta i rangi</h2>
       <details class="help"><summary><i class="ti ti-help-circle" aria-hidden="true"></i> Pomoc</summary><p class="hint">Wolontariusze logują się na /login adresem e-mail z listy poniżej i hasłem startowym, które muszą od razu zmienić. Administratorzy mają osobne konta (login) i dostęp do wszystkich sekcji. Zmiana rangi działa od razu, a reset hasła i usunięcie konta wylogowują użytkownika.</p></details>
-      <form id="default-password-form" class="inline-form">
+      <form id="default-password-form" class="inline-form" data-admin-only>
         <h3>Hasło startowe</h3>
         <p class="hint" id="default-password-state"></p>
         <label for="default-password">Nowe hasło startowe (co najmniej 8 znaków)</label>
         <input type="text" id="default-password" minlength="8" maxlength="256" autocomplete="off" spellcheck="false" required>
         <button class="btn btn-primary" type="submit"><i class="ti ti-device-floppy" aria-hidden="true"></i> Zapisz hasło startowe</button>
       </form>
-      <form id="emails-form" class="inline-form">
+      <form id="emails-form" class="inline-form" data-admin-only>
         <h3>Lista wolontariuszy (e-maile)</h3>
         <label for="emails-text">Wklej kolumnę z Excela, jeden adres w wierszu. To ma być <strong>cała</strong> lista: adresy, których w niej nie ma, stracą konto.</label>
         <textarea id="emails-text" rows="8" spellcheck="false" autocapitalize="none" required></textarea>
@@ -270,6 +298,16 @@
         <input type="text" id="students-source" maxlength="500" placeholder="np. nazwa dokumentu i data" autocomplete="off">
         <button class="btn btn-primary" type="submit"><i class="ti ti-device-floppy" aria-hidden="true"></i> Zapisz liczby studentów</button>
       </form>
+    </section>
+
+    <section id="stats-section" class="card">
+      <h2>Statystyki</h2>
+      <!-- wypełnia stats-admin.js -->
+    </section>
+
+    <section id="closures-section" class="card">
+      <h2>Zakończenie dnia</h2>
+      <!-- wypełnia closures-admin.js -->
     </section>
 
     <section id="votes-section" class="card">

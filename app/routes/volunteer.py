@@ -15,16 +15,16 @@ router = APIRouter(prefix="/api/volunteer")
 
 def _cup_info(staff: dict) -> dict:
     # admina nie obowiązuje termin zgłoszeń
-    return {"cup_closed": staff["role"] != "admin" and config.cup_closed(), "cup_closed_message": config.cup_closed_message(),
+    return {"cup_closed": staff["role"] == "volunteer" and config.cup_closed(), "cup_closed_message": config.cup_closed_message(),
             "cup_deadline": config.iso(config.cup_deadline())}
 
 
 @router.get("/me")
 def me(booth_id: str | None = None, staff: dict = Depends(auth.require_volunteer),
        conn: sqlite3.Connection = Depends(db.get_db)):
-    if staff["role"] == "admin" and not (booth_id or staff["booth"]):
+    if staff["role"] != "volunteer" and not (booth_id or staff["booth"]):
         # Admin bez wybranego stoiska: pusty widok, frontend pokaże wybór.
-        return {"role": "admin", "booth": None, "registered_count": 0, "registered_nowy": 0,
+        return {"role": staff["role"], "booth": None, "registered_count": 0, "registered_nowy": 0,
                 "registered_zarejestrowany": 0, "registered_faktyczny": 0, "matches_count": 0, "rolls_count": 0,
                 **_cup_info(staff)}
     bid = auth.resolve_booth(staff, booth_id)
@@ -66,7 +66,7 @@ def cup_qr(body: CupQrIn, staff: dict = Depends(auth.require_volunteer), conn: s
         raise HTTPException(404, "Nie ma takiego stoiska.")
     if booth["is_lecture"]:
         raise HTTPException(409, "Na stanowisku Prezentacja nie ma wolontariusza, więc nie wystawia się tam kodów QR.")
-    admin = staff["role"] == "admin"  # bez limitów czasowych: termin zgłoszeń i daty stanowiska
+    admin = staff["role"] != "volunteer"  # admin i koordynator: bez limitów czasowych: termin zgłoszeń i daty stanowiska
     if not admin and body.category != "post" and config.cup_closed():
         raise HTTPException(410, config.cup_closed_message())
     if not admin and not booth_open(booth):

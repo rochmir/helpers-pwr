@@ -26,7 +26,7 @@ def test_migration_drops_major(tmp_path, monkeypatch):
         db.init_db()
         conn = db.connect()
         cols = [r[1] for r in conn.execute("PRAGMA table_info(donors_stats)")]
-        assert cols == ["id", "faculty", "created_at", "category", "study_year", "booth_id"]
+        assert cols == ["id", "faculty", "created_at", "category", "study_year", "booth_id", "closure"]
         row = conn.execute("SELECT * FROM donors_stats").fetchone()
         assert (row["faculty"], row["category"], row["study_year"], row["booth_id"]) == ("W4N", "nowy", None, None)
         assert config.warsaw_date(row["created_at"]) == "2026-10-01"  # doba z dawnego registered_date zostaje

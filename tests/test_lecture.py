@@ -251,7 +251,7 @@ def test_live_stats_split_categories(admin, booth, client):
     assert (w4["count"], w4["faktyczny"], w4["nowy"], w4["zarejestrowany"]) == (2, 1, 1, 0)
     assert s["booths"][0]["registered"] == 2 and s["booths"][0]["faktyczny"] == 1
     conn = db.connect()
-    assert {r[1] for r in conn.execute("PRAGMA table_info(donors_stats)")} == {"id", "faculty", "created_at", "category", "study_year", "booth_id"}
+    assert {r[1] for r in conn.execute("PRAGMA table_info(donors_stats)")} == {"id", "faculty", "created_at", "category", "study_year", "booth_id", "closure"}
     conn.close()
 
 

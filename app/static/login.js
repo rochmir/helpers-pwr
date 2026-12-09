@@ -5,7 +5,9 @@ import { initAdmin } from './admin.js';
 import { initInfopack } from './infopack.js';
 
 const msg = $('#panel-msg');
-const ROLE_PL = { admin: 'administrator', volunteer: 'wolontariusz' };
+const ROLE_PL = { admin: 'administrator', coordinator: 'koordynator', volunteer: 'wolontariusz' };
+// Sekcje panelu koordynatora (przebieg akcji); reszta jest tylko dla administratora.
+const COORDINATOR_SECTIONS = new Set(['stats', 'closures', 'votes', 'booths', 'volunteers']);
 let adminLoaded = false;
 let boothsLoaded = false;
 let navWired = false;
@@ -18,15 +20,17 @@ function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* tryb p
 /** Lista rozwijana sekcji admina: widoczna jest jedna, reszta ma atrybut hidden (DOM i pola formularzy zostaja). */
 const BOOTH_SECTION = 'stoisko';
 
-function wireAdminNav() {
+function wireAdminNav(role) {
   if (navWired) return;
   navWired = true;
   const sel = $('#admin-section');
-  const sections = [...document.querySelectorAll('#admin-part > section.card')];
+  const all = [...document.querySelectorAll('#admin-part > section.card')];
   const slug = (sec) => sec.id.replace(/-section$/, '');
+  const sections = all.filter((sec) => role === 'admin' || COORDINATOR_SECTIONS.has(slug(sec)));
+  for (const sec of all) if (!sections.includes(sec)) sec.hidden = true;
   const panel = $('#panel');
   const side = $('#admin-side');
-  const ICONS = { votes: 'ti-list-check', infopack: 'ti-info-circle', stoisko: 'ti-user-heart', booths: 'ti-building-store', volunteers: 'ti-users', dictionary: 'ti-book', students: 'ti-school', wins: 'ti-trophy', token: 'ti-ticket', legal: 'ti-file-text', partners: 'ti-heart-handshake', settings: 'ti-settings', preview: 'ti-photo', tests: 'ti-flask' };
+  const ICONS = { stats: 'ti-chart-bar', closures: 'ti-flag-check', votes: 'ti-list-check', infopack: 'ti-info-circle', stoisko: 'ti-user-heart', booths: 'ti-building-store', volunteers: 'ti-users', dictionary: 'ti-book', students: 'ti-school', wins: 'ti-trophy', token: 'ti-ticket', legal: 'ti-file-text', partners: 'ti-heart-handshake', settings: 'ti-settings', preview: 'ti-photo', tests: 'ti-flask' };
   const addItem = (value, label) => {
     sel.append(h('option', { value }, label));
     side.append(h('button', { type: 'button', class: 'side-item', 'data-section': value }, h('i', { class: 'ti ' + (ICONS[value] || 'ti-point'), 'aria-hidden': 'true' }), label));
@@ -117,8 +121,11 @@ async function showPanel(me) {
   $('#panel').hidden = false;
   $('#who-login').textContent = me.login;
   $('#who-role').textContent = ROLE_PL[me.role] || me.role;
-  $('#login-title').textContent = me.role === 'admin' ? 'Panel administratora' : 'Panel wolontariusza';
-  $('#login-lead').textContent = me.role === 'admin'
+  const staff = me.role !== 'volunteer'; // administrator albo koordynator
+  $('#login-title').textContent = { admin: 'Panel administratora', coordinator: 'Panel koordynatora' }[me.role] || 'Panel wolontariusza';
+  $('#login-lead').textContent = me.role === 'coordinator'
+    ? 'Statystyki, zakończenie dnia na stoiskach, zgłoszenia, stoiska i konta wolontariuszy oraz widok stoiska z kodami QR.'
+    : me.role === 'admin'
     ? 'Stoiska, konta, liczby studentów, weryfikacja Tokenu Losu, regulaminy i dokumenty, partnerzy, ustawienia, grafiki i narzędzia testowe, a także kody QR do zgłoszeń w statystykach akcji.'
     : 'Wybierz stoisko, kategorię i pokaż kod QR osobie po weryfikacji na stoisku.';
   await initInfopack(me.role);
@@ -130,15 +137,16 @@ async function showPanel(me) {
     : 'Wybierz stoisko, przy którym dziś pracujesz. Dopiero wtedy pojawią się kody QR i liczniki.';
   $('#volunteer-part').hidden = !booth;
   await initVolunteer({ role: me.role, booth });
-  $('#admin-part').hidden = me.role !== 'admin';
-  $('#admin-switch').hidden = me.role !== 'admin';
-  $('#admin-side').hidden = me.role !== 'admin';
-  $('#panel-layout').classList.toggle('is-admin', me.role === 'admin');
-  if (me.role !== 'admin') $('#panel').classList.remove('admin-view-booth', 'admin-view-section');
-  if (me.role === 'admin') wireAdminNav();
-  if (me.role === 'admin' && !adminLoaded) {
+  $('#admin-part').hidden = !staff;
+  $('#admin-switch').hidden = !staff;
+  $('#admin-side').hidden = !staff;
+  $('#panel-layout').classList.toggle('is-admin', staff);
+  $('#panel').classList.toggle('role-coordinator', me.role === 'coordinator');
+  if (!staff) $('#panel').classList.remove('admin-view-booth', 'admin-view-section');
+  if (staff) wireAdminNav(me.role);
+  if (staff && !adminLoaded) {
     adminLoaded = true;
-    await initAdmin();
+    await initAdmin(me.role);
   }
 }
 

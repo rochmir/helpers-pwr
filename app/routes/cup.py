@@ -33,7 +33,7 @@ def _by_admin(conn: sqlite3.Connection, login: str | None) -> bool:
     """Kod wystawiony przez admina działa także po terminie zgłoszeń (rola czytana teraz z bazy)."""
     if login == auth.ADMIN_LOGIN:
         return True
-    return conn.execute("SELECT 1 FROM volunteers WHERE login=? AND role='admin'", (login,)).fetchone() is not None
+    return conn.execute("SELECT 1 FROM volunteers WHERE login=? AND role IN ('admin','coordinator')", (login,)).fetchone() is not None
 
 
 def _claim_by_admin(conn: sqlite3.Connection, sid: str | None) -> bool:

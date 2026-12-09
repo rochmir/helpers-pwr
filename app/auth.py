@@ -135,7 +135,7 @@ def _staff_serializer() -> URLSafeTimedSerializer:
 
 def set_staff_cookie(response: Response, role: str, payload: dict) -> None:
     """Cookie ``{login, ph, booth}``; rola nie jest w cookie (czytamy ją z bazy przy każdym żądaniu)."""
-    max_age = ADMIN_MAX_AGE if role == "admin" else VOLUNTEER_MAX_AGE
+    max_age = ADMIN_MAX_AGE if role != "volunteer" else VOLUNTEER_MAX_AGE
     response.set_cookie(STAFF_COOKIE, _staff_serializer().dumps(payload), max_age=max_age, httponly=True,
                         samesite="strict", secure=config.cookie_secure(), path="/")
 
@@ -195,7 +195,7 @@ def any_staff(request: Request, conn: sqlite3.Connection = Depends(get_db)) -> d
             raise unauth  # konto usunięte albo hasło zmienione
         role = row["role"]
         must_change = bool(row["must_change"])
-    if role == "admin" and (config.now() - ts).total_seconds() > ADMIN_MAX_AGE:
+    if role != "volunteer" and (config.now() - ts).total_seconds() > ADMIN_MAX_AGE:
         raise unauth
     booth = data.get("booth")
     if booth and conn.execute("SELECT 1 FROM booths WHERE id=?", (booth,)).fetchone() is None:
@@ -223,6 +223,13 @@ def optional_staff(request: Request, conn: sqlite3.Connection = Depends(get_db))
 def require_admin(staff: dict = Depends(current_staff)) -> dict:
     if staff["role"] != "admin":
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Brak uprawnień administratora.")
+    return staff
+
+
+def require_coordinator(staff: dict = Depends(current_staff)) -> dict:
+    """Koordynator (przebieg akcji) lub admin."""
+    if staff["role"] not in ("admin", "coordinator"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Brak uprawnień koordynatora.")
     return staff
 
 

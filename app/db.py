@@ -60,12 +60,16 @@ CREATE TABLE IF NOT EXISTS cup_qr_codes(
   category TEXT NOT NULL CHECK(category IN ('nowy','zarejestrowany','faktyczny','post')),
   issued_by TEXT NULL, created_at TEXT NOT NULL, scanned_at TEXT NULL, voted_at TEXT NULL, revoked_at TEXT NULL);
 CREATE INDEX IF NOT EXISTS idx_cup_qr_issuer ON cup_qr_codes(issued_by, booth_id);
+-- Zakończenie dnia na stoisku: liczba nowych dawców wpisana przez wolontariusza; statystyki dotyka dopiero po zatwierdzeniu.
+CREATE TABLE IF NOT EXISTS day_closures(
+  booth_id TEXT NOT NULL, date TEXT NOT NULL, reported INTEGER NOT NULL, submitted_by TEXT NULL, submitted_at TEXT NOT NULL,
+  approved_at TEXT NULL, added INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(booth_id, date));
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 -- dawne kody ekranu Zajęć: nowy link prezentacyjny nie unieważnia poprzednich
 CREATE TABLE IF NOT EXISTS lecture_old_codes(code TEXT PRIMARY KEY, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS volunteers(
   login TEXT PRIMARY KEY, password_hash TEXT NOT NULL, created_at TEXT NOT NULL,
-  role TEXT NOT NULL DEFAULT 'volunteer' CHECK(role IN ('volunteer','admin')));
+  role TEXT NOT NULL DEFAULT 'volunteer' CHECK(role IN ('volunteer','coordinator','admin')));
 CREATE TABLE IF NOT EXISTS wins(
   token TEXT PRIMARY KEY, seq INTEGER NOT NULL, genotype TEXT NOT NULL, booth_id TEXT NOT NULL,
   won_at TEXT NOT NULL, session_id TEXT NULL, is_test INTEGER NOT NULL DEFAULT 0, submitted_at TEXT NULL);
@@ -178,10 +182,19 @@ def _migrate(conn: sqlite3.Connection) -> None:
     _backfill_wins(conn)
     _migrate_v3(conn)
     _migrate_v3b(conn)
+    # zgłoszenia dopisane przy zatwierdzeniu zakończenia dnia („stoisko|data”); zwykłe zgłoszenia mają NULL
+    _add_column(conn, "donors_stats", "closure", "TEXT NULL")
     # konta z listy e-maili: hasło startowe do zmiany przy pierwszym logowaniu
     _add_column(conn, "volunteers", "must_change", "INTEGER NOT NULL DEFAULT 0")
     _add_column(conn, "volunteers", "from_list", "INTEGER NOT NULL DEFAULT 0")
     _add_column(conn, "volunteers", "last_login", "TEXT NULL")
+    # ranga „coordinator”: CHECK nie da się zmienić w miejscu, więc przebudowa tabeli ze starym ograniczeniem (raz)
+    ddl = conn.execute("SELECT sql FROM sqlite_master WHERE name='volunteers'").fetchone()[0]
+    if "'coordinator'" not in ddl:
+        conn.execute("ALTER TABLE volunteers RENAME TO volunteers_old")
+        conn.execute(ddl.replace("'volunteer','admin'", "'volunteer','coordinator','admin'"))
+        conn.execute("INSERT INTO volunteers SELECT * FROM volunteers_old")
+        conn.execute("DROP TABLE volunteers_old")
     row = conn.execute("SELECT value FROM settings WHERE key='dictionary'").fetchone()
     if row:
         d = json.loads(row["value"])

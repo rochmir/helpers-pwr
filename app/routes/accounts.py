@@ -106,8 +106,8 @@ def restore_default(login: str, _: dict = Depends(auth.require_admin), conn: sql
         hashed = _default_hash(conn)
         if not hashed:
             raise HTTPException(409, NO_DEFAULT)
-        if conn.execute("SELECT 1 FROM volunteers WHERE login=? AND role='admin'", (login,)).fetchone():
-            raise HTTPException(409, "Konto administratora nie może mieć hasła startowego. Zmień najpierw rangę.")
+        if conn.execute("SELECT 1 FROM volunteers WHERE login=? AND role!='volunteer'", (login,)).fetchone():
+            raise HTTPException(409, "Konto administratora ani koordynatora nie może mieć hasła startowego. Zmień najpierw rangę.")
         if conn.execute("UPDATE volunteers SET password_hash=?, must_change=1 WHERE login=?",
                         (hashed, login)).rowcount == 0:
             raise HTTPException(404, "Nie ma takiego konta.")

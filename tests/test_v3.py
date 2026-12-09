@@ -409,7 +409,7 @@ def test_migration_from_pre_v3(tmp_path, monkeypatch):
         db.init_db()
         conn = db.connect()
         cols = lambda t: {r[1] for r in conn.execute(f"PRAGMA table_info({t})")}
-        assert cols("donors_stats") == {"id", "faculty", "created_at", "category", "study_year", "booth_id"}
+        assert cols("donors_stats") == {"id", "faculty", "created_at", "category", "study_year", "booth_id", "closure"}
         assert cols("booth_plays") == {"session_id", "booth_id", "date", "attempts"}
         assert not {"device_key", "device_ext_key"} & cols("game_sessions") and "cup_voted" in cols("game_sessions")
         assert [tuple(r) for r in conn.execute("SELECT faculty, category FROM donors_stats ORDER BY id")] == \

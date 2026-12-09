@@ -90,7 +90,7 @@ def wipe(body: WipeIn, _: dict = Depends(auth.require_admin), conn: sqlite3.Conn
     with db.tx(conn):
         # Dokumentów prawnych (legal_*) nie ruszamy: to treść regulaminów, nie dane testowe.
         for table in ("donors_stats", "registration_codes", "promo_codes", "game_sessions", "game_attempts", "booth_plays",
-                      "genotype_history", "wins", "cup_qr_codes"):
+                      "genotype_history", "wins", "cup_qr_codes", "day_closures"):
             conn.execute(f"DELETE FROM {table}")
         conn.execute("UPDATE booths SET matches_count=0, rolls_count=0")
         for r in conn.execute("SELECT id FROM booths").fetchall():

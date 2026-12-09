@@ -96,7 +96,7 @@ class DictionaryIn(BaseModel):
 
 # --- stoiska --------------------------------------------------------------------
 @router.get("/booths")
-def list_booths(_: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
+def list_booths(_: dict = Depends(auth.require_coordinator), conn: sqlite3.Connection = Depends(db.get_db)):
     rows = conn.execute(
         "SELECT b.*, (SELECT COUNT(*) FROM donors_stats d WHERE d.booth_id=b.id) AS registered "
         "FROM booths b ORDER BY b.id")
@@ -106,7 +106,7 @@ def list_booths(_: dict = Depends(auth.require_admin), conn: sqlite3.Connection 
 
 
 @router.post("/booths", status_code=201)
-def create_booth(body: BoothIn, _: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
+def create_booth(body: BoothIn, _: dict = Depends(auth.require_coordinator), conn: sqlite3.Connection = Depends(db.get_db)):
     bid, name = body.id.strip().lower(), body.name.strip()
     if not BOOTH_ID_RE.match(bid):
         raise HTTPException(422, "Id stoiska: 1-20 znaków, małe litery i cyfry.")
@@ -124,7 +124,7 @@ def create_booth(body: BoothIn, _: dict = Depends(auth.require_admin), conn: sql
 
 
 @router.patch("/booths/{booth_id}")
-def patch_booth(booth_id: str, body: BoothPatch, _: dict = Depends(auth.require_admin),
+def patch_booth(booth_id: str, body: BoothPatch, _: dict = Depends(auth.require_coordinator),
                 conn: sqlite3.Connection = Depends(db.get_db)):
     if body.name is not None and not body.name.strip():
         raise HTTPException(422, "Nazwa stoiska nie może być pusta.")
@@ -174,7 +174,7 @@ def reset_all_stats(_: dict = Depends(auth.require_admin), conn: sqlite3.Connect
 
 
 @router.post("/booths/{booth_id}/reset-stats")
-def reset_stats(booth_id: str, _: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
+def reset_stats(booth_id: str, _: dict = Depends(auth.require_coordinator), conn: sqlite3.Connection = Depends(db.get_db)):
     """Zeruje liczniki symulatora jednego stanowiska (jak ``/booths/reset-stats``)."""
     with db.tx(conn):
         if conn.execute("UPDATE booths SET rolls_count=0, matches_count=0 WHERE id=?", (booth_id,)).rowcount == 0:
@@ -183,7 +183,7 @@ def reset_stats(booth_id: str, _: dict = Depends(auth.require_admin), conn: sqli
 
 
 @router.post("/booths/{booth_id}/reset-genotype")
-def reset_genotype(booth_id: str, _: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
+def reset_genotype(booth_id: str, _: dict = Depends(auth.require_coordinator), conn: sqlite3.Connection = Depends(db.get_db)):
     with db.tx(conn):
         if conn.execute("SELECT 1 FROM booths WHERE id=?", (booth_id,)).fetchone() is None:
             raise HTTPException(404, "Nie ma takiego stoiska.")
@@ -200,7 +200,7 @@ def _screen_view(booth_id: str, token: str | None) -> dict:
 
 
 @router.get("/booths/{booth_id}/screen")
-def get_booth_screen(booth_id: str, _: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
+def get_booth_screen(booth_id: str, _: dict = Depends(auth.require_coordinator), conn: sqlite3.Connection = Depends(db.get_db)):
     """Stały link do ekranu stoiska (albo null, gdy ekran wyłączony)."""
     row = conn.execute("SELECT screen_token FROM booths WHERE id=?", (booth_id,)).fetchone()
     if row is None:
@@ -209,7 +209,7 @@ def get_booth_screen(booth_id: str, _: dict = Depends(auth.require_admin), conn:
 
 
 @router.post("/booths/{booth_id}/screen")
-def rotate_booth_screen(booth_id: str, _: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
+def rotate_booth_screen(booth_id: str, _: dict = Depends(auth.require_coordinator), conn: sqlite3.Connection = Depends(db.get_db)):
     """Tworzy albo rotuje link do ekranu stoiska; poprzedni przestaje działać (poza Zajęciami: tam stare kody działają dalej)."""
     with db.tx(conn):
         if conn.execute("SELECT 1 FROM booths WHERE id=?", (booth_id,)).fetchone() is None:
@@ -250,12 +250,12 @@ def rotate_play_link(_: dict = Depends(auth.require_admin), conn: sqlite3.Connec
 
 
 @router.get("/booth-hours")
-def get_booth_hours(_: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
+def get_booth_hours(_: dict = Depends(auth.require_coordinator), conn: sqlite3.Connection = Depends(db.get_db)):
     return {"hours": db.get_booth_hours(conn)}
 
 
 @router.put("/booth-hours")
-def put_booth_hours(body: HoursIn, _: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
+def put_booth_hours(body: HoursIn, _: dict = Depends(auth.require_coordinator), conn: sqlite3.Connection = Depends(db.get_db)):
     conn.execute("INSERT INTO settings(key,value) VALUES('booth_hours',?) "
                  "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (body.hours.strip(),))
     return {"hours": body.hours.strip()}
@@ -272,19 +272,27 @@ def _password(given: str | None) -> str:
 
 
 def _check_role(role: str) -> None:
-    if role not in ("volunteer", "admin"):
-        raise HTTPException(422, "Ranga konta: wolontariusz albo admin.")
+    if role not in ("volunteer", "coordinator", "admin"):
+        raise HTTPException(422, "Ranga konta: wolontariusz, koordynator albo admin.")
+
+
+def _only_volunteers(staff: dict, conn: sqlite3.Connection, login: str) -> None:
+    """Koordynator zarządza tylko kontami wolontariuszy (admin: wszystkimi)."""
+    if staff["role"] != "admin":
+        row = conn.execute("SELECT role FROM volunteers WHERE login=?", (login,)).fetchone()
+        if row is not None and row["role"] != "volunteer":
+            raise HTTPException(403, "Koordynator może zarządzać tylko kontami wolontariuszy.")
 
 
 @router.get("/volunteers")
-def list_volunteers(_: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
+def list_volunteers(_: dict = Depends(auth.require_coordinator), conn: sqlite3.Connection = Depends(db.get_db)):
     return [{"login": r["login"], "role": r["role"], "created_at": r["created_at"], "from_list": bool(r["from_list"]),
              "must_change": bool(r["must_change"]), "last_login": r["last_login"]}
             for r in conn.execute("SELECT * FROM volunteers ORDER BY login")]
 
 
 @router.post("/volunteers", status_code=201)
-def create_volunteer(body: VolunteerIn, _: dict = Depends(auth.require_admin),
+def create_volunteer(body: VolunteerIn, staff: dict = Depends(auth.require_coordinator),
                      conn: sqlite3.Connection = Depends(db.get_db)):
     login = body.login.strip().lower()
     if not LOGIN_RE.match(login):
@@ -292,6 +300,8 @@ def create_volunteer(body: VolunteerIn, _: dict = Depends(auth.require_admin),
     if login == auth.ADMIN_LOGIN:
         raise HTTPException(422, "Login „admin” jest zarezerwowany.")
     _check_role(body.role)
+    if staff["role"] != "admin" and body.role != "volunteer":
+        raise HTTPException(403, "Koordynator może zakładać tylko konta wolontariuszy.")
     password = _password(body.password)
     with db.tx(conn):
         if conn.execute("SELECT 1 FROM volunteers WHERE login=?", (login,)).fetchone():
@@ -308,7 +318,7 @@ def set_volunteer_role(login: str, body: RoleIn, _: dict = Depends(auth.require_
     login = login.strip().lower()
     with db.tx(conn):
         # hasło startowe znają wszyscy wolontariusze, więc nie może otwierać konta administratora
-        if body.role == "admin" and conn.execute("SELECT 1 FROM volunteers WHERE login=? AND must_change=1",
+        if body.role != "volunteer" and conn.execute("SELECT 1 FROM volunteers WHERE login=? AND must_change=1",
                                                  (login,)).fetchone():
             raise HTTPException(409, "To konto ma jeszcze hasło startowe. Rangę nadaj po pierwszym logowaniu.")
         if conn.execute("UPDATE volunteers SET role=? WHERE login=?", (body.role, login)).rowcount == 0:
@@ -317,11 +327,12 @@ def set_volunteer_role(login: str, body: RoleIn, _: dict = Depends(auth.require_
 
 
 @router.post("/volunteers/{login}/reset-password")
-def reset_volunteer_password(login: str, body: PasswordIn, _: dict = Depends(auth.require_admin),
+def reset_volunteer_password(login: str, body: PasswordIn, staff: dict = Depends(auth.require_coordinator),
                              conn: sqlite3.Connection = Depends(db.get_db)):
     login = login.strip().lower()
     password = _password(body.password)
     with db.tx(conn):
+        _only_volunteers(staff, conn, login)
         if conn.execute("SELECT 1 FROM volunteers WHERE login=?", (login,)).fetchone() is None:
             raise HTTPException(404, "Nie ma takiego konta.")
         conn.execute("UPDATE volunteers SET password_hash=?, must_change=0 WHERE login=?", (db.hasher.hash(password), login))
@@ -329,8 +340,9 @@ def reset_volunteer_password(login: str, body: PasswordIn, _: dict = Depends(aut
 
 
 @router.delete("/volunteers/{login}")
-def delete_volunteer(login: str, _: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
+def delete_volunteer(login: str, staff: dict = Depends(auth.require_coordinator), conn: sqlite3.Connection = Depends(db.get_db)):
     with db.tx(conn):
+        _only_volunteers(staff, conn, login.strip().lower())
         if conn.execute("DELETE FROM volunteers WHERE login=?", (login.strip().lower(),)).rowcount == 0:
             raise HTTPException(404, "Nie ma takiego konta.")
     return {"ok": True}
@@ -503,7 +515,7 @@ def put_students(body: StudentsIn, _: dict = Depends(auth.require_admin), conn: 
 
 # --- zgłoszenia do statystyk ---------------------------------------------------
 @router.get("/votes")
-def list_votes(limit: int = 50, _: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
+def list_votes(limit: int = 50, _: dict = Depends(auth.require_coordinator), conn: sqlite3.Connection = Depends(db.get_db)):
     """Najnowsze zgłoszenia do statystyk (do usuwania pomyłek) i łączna liczba."""
     rows = conn.execute("SELECT d.id, d.faculty, d.category, d.study_year, d.created_at, b.name AS booth_name "
                         "FROM donors_stats d LEFT JOIN booths b ON b.id=d.booth_id ORDER BY d.id DESC LIMIT ?",
@@ -519,7 +531,7 @@ class VoteAddIn(BaseModel):
 
 
 @router.post("/votes")
-def add_vote(body: VoteAddIn, _: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
+def add_vote(body: VoteAddIn, _: dict = Depends(auth.require_coordinator), conn: sqlite3.Connection = Depends(db.get_db)):
     """Zgłoszenie dopisane ręcznie przez admina: stoisko i kategoria; wydział i status zawsze „Inne”."""
     with db.tx(conn):
         if conn.execute("SELECT 1 FROM booths WHERE id=?", (body.booth_id,)).fetchone() is None:
@@ -538,7 +550,7 @@ class VoteEditIn(BaseModel):
 
 
 @router.patch("/votes/{vote_id}")
-def patch_vote(vote_id: int, body: VoteEditIn, _: dict = Depends(auth.require_admin),
+def patch_vote(vote_id: int, body: VoteEditIn, _: dict = Depends(auth.require_coordinator),
                conn: sqlite3.Connection = Depends(db.get_db)):
     """Poprawia wydział, kategorię i status zgłoszenia (te same reguły co ``/api/cup/vote``). Czas, stoisko i dodatkowe
     próby gracza zostają bez zmian."""
@@ -558,7 +570,7 @@ def patch_vote(vote_id: int, body: VoteEditIn, _: dict = Depends(auth.require_ad
 
 
 @router.delete("/votes/{vote_id}")
-def delete_vote(vote_id: int, _: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
+def delete_vote(vote_id: int, _: dict = Depends(auth.require_coordinator), conn: sqlite3.Connection = Depends(db.get_db)):
     """Usuwa pomyłkowe zgłoszenie do statystyk (wiersz donors_stats)."""
     with db.tx(conn):
         if conn.execute("DELETE FROM donors_stats WHERE id=?", (vote_id,)).rowcount == 0:
@@ -568,43 +580,40 @@ def delete_vote(vote_id: int, _: dict = Depends(auth.require_admin), conn: sqlit
 
 # --- podsumowania ---------------------------------------------------------------
 @router.get("/summary")
-def summary(date: str | None = None, _: dict = Depends(auth.require_admin),
-            conn: sqlite3.Connection = Depends(db.get_db)):
+def summary(date: str | None = None, date_to: str | None = None, booths: str = "",
+            _: dict = Depends(auth.require_coordinator), conn: sqlite3.Connection = Depends(db.get_db)):
+    """Podsumowanie do grafik: ``date`` = doba, „all” albo początek zakresu do ``date_to``; ``booths`` = stoiska po przecinku."""
     date = date or config.today()
-    if date != "all" and not DATE_RE.match(date):
-        raise HTTPException(422, "Data w formacie RRRR-MM-DD albo „all”.")
+    d_from = None if date == "all" else date
+    d_to = (date_to or d_from) if d_from else None
+    where, args, ids = stats.donor_filter(d_from, d_to, booths)
+    registered = conn.execute(f"SELECT COUNT(*) FROM donors_stats {where}", args).fetchone()[0]
+    new = conn.execute(f"SELECT COUNT(*) FROM donors_stats {where}{' AND' if where else ' WHERE'} category='nowy'", args).fetchone()[0]
     total = conn.execute("SELECT COUNT(*) FROM donors_stats").fetchone()[0]
     new_total = conn.execute("SELECT COUNT(*) FROM donors_stats WHERE category='nowy'").fetchone()[0]
-    if date == "all":
-        d = None
-        registered = total
-        new = new_total
+    inb = f" AND id IN ({','.join('?' * len(ids))})" if ids else ""
+    if d_from is None:
         players = conn.execute("SELECT COUNT(*) FROM game_sessions").fetchone()[0]
-        g = conn.execute("SELECT COALESCE(SUM(rolls_count),0) r, COALESCE(SUM(matches_count),0) m FROM booths").fetchone()
+        g = conn.execute(f"SELECT COALESCE(SUM(rolls_count),0) r, COALESCE(SUM(matches_count),0) m FROM booths WHERE 1=1{inb}", ids).fetchone()
         rolls, matches = g["r"], g["m"]
     else:
-        d = date
-        start, end = config.day_bounds(d)
-        registered = conn.execute("SELECT COUNT(*) FROM donors_stats WHERE created_at>=? AND created_at<?",
-                                  (start, end)).fetchone()[0]
-        new = conn.execute("SELECT COUNT(*) FROM donors_stats WHERE category='nowy' AND created_at>=? AND created_at<?",
-                           (start, end)).fetchone()[0]
-        g =conn.execute("SELECT COUNT(*) p, COALESCE(SUM(attempts),0) r FROM game_attempts WHERE date=?", (d,)).fetchone()
+        g = conn.execute("SELECT COUNT(*) p, COALESCE(SUM(attempts),0) r FROM game_attempts WHERE date>=? AND date<=?",
+                         (d_from, d_to)).fetchone()
         players, rolls = g["p"], g["r"]
-        matches = sum(1 for r in conn.execute("SELECT matched_at FROM genotype_history WHERE matched_at IS NOT NULL")
-                      if config.warsaw_date(r["matched_at"]) == d)
-    eng = stats.engagement(conn, d)
+        matches = sum(1 for r in conn.execute("SELECT matched_at, booth_id FROM genotype_history WHERE matched_at IS NOT NULL")
+                      if d_from <= config.warsaw_date(r["matched_at"]) <= d_to and (not ids or r["booth_id"] in ids))
+    eng = stats.engagement(conn, flt=(where, args))
     # Bez liczb studentów (LS) nie ma WZ: wtedy 3 wydziały z największą liczbą osób (``wz`` = None).
-    top = [f for f in eng["faculties"] if f["wz"] is not None and f["count"] > 0][:3] \
-        or sorted((f for f in eng["faculties"] if f["count"] > 0), key=lambda f: -f["count"])[:3]
-    return {"scope": "all" if d is None else "day", "date": date, "registered": registered,
-            "registered_total": total, "new": new, "new_total": new_total, "top": top, "wz": eng["overall"]["wz"],
-            "wz_total": eng["overall"]["wz"] if d is None else stats.engagement(conn)["overall"]["wz"],
+    top = [f for f in eng["faculties"] if f["wz"] is not None and f["count"] > 0][:3]         or sorted((f for f in eng["faculties"] if f["count"] > 0), key=lambda f: -f["count"])[:3]
+    single = d_from is not None and d_from == d_to and not ids
+    return {"scope": "day" if single else "all", "date": date, "date_from": d_from, "date_to": d_to, "partial": bool(ids) or (d_from is not None and not single),
+            "registered": registered, "registered_total": total, "new": new, "new_total": new_total, "top": top,
+            "wz": eng["overall"]["wz"], "wz_total": stats.engagement(conn)["overall"]["wz"],
             "game": {"players": players, "rolls": rolls, "matches": matches}}
 
 
 @router.get("/days")
-def days(_: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
+def days(_: dict = Depends(auth.require_coordinator), conn: sqlite3.Connection = Depends(db.get_db)):
     found = {config.warsaw_date(r[0]) for r in conn.execute("SELECT created_at FROM donors_stats")}
     found |= {r[0] for r in conn.execute("SELECT date FROM game_attempts")}
     found |= {config.warsaw_date(r[0]) for r in conn.execute(
@@ -622,25 +631,26 @@ def _csv(rows: list[list], header: list[str], filename: str) -> Response:
 
 
 @router.get("/export-csv")
-def export_csv(set: str = "punkty", _: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
+def export_csv(set: str = "punkty", date_from: str | None = None, date_to: str | None = None, booths: str = "", _: dict = Depends(auth.require_coordinator), conn: sqlite3.Connection = Depends(db.get_db)):
     """``punkty``: zgłoszenia do statystyk (id, wydział, kategoria, status, stoisko, data i godzina UTC). ``stoiska``:
     liczba zgłoszeń wg stoiska, kategorii i doby. ``zestawienie``: liczba zgłoszeń wg wydziału, kategorii i statusu
     (długi format; nieznany kod statusu = sam kod)."""
+    where, args, _ids = stats.donor_filter(date_from, date_to, booths)
     if set == "zestawienie":
         names = {f["code"]: f["name"] for f in db.get_dictionary(conn)["faculties"]}
         labels = dict(config.STUDY_YEARS) | {"inny": "Inne"}
-        rows = conn.execute("SELECT faculty, category, study_year, COUNT(*) n FROM donors_stats "
-                            "GROUP BY faculty, category, study_year ORDER BY faculty, category, study_year").fetchall()
+        rows = conn.execute(f"SELECT faculty, category, study_year, COUNT(*) n FROM donors_stats {where} "
+                            "GROUP BY faculty, category, study_year ORDER BY faculty, category, study_year", args).fetchall()
         return _csv([[r["faculty"], names.get(r["faculty"], r["faculty"]), r["category"], r["study_year"],
                       labels.get(r["study_year"], r["study_year"]), r["n"]] for r in rows],
                     ["faculty", "faculty_name", "category", "study_year", "status_label", "count"], "statystyki-zestawienie.csv")
     if set == "stoiska":
         counts: dict[tuple[str, str, str], int] = {}
-        for r in conn.execute("SELECT booth_id, category, created_at FROM donors_stats"):
+        for r in conn.execute(f"SELECT booth_id, category, created_at FROM donors_stats {where}", args):
             key = (r["booth_id"] or "", r["category"], config.warsaw_date(r["created_at"]))
             counts[key] = counts.get(key, 0) + 1
         return _csv([[*k, n] for k, n in sorted(counts.items())], ["booth_id", "category", "date", "count"],
                     "zgloszenia-wg-stoisk.csv")
     return _csv([list(r) for r in conn.execute(
-        "SELECT id,faculty,category,study_year,booth_id,created_at FROM donors_stats ORDER BY id")],
+        f"SELECT id,faculty,category,study_year,booth_id,created_at FROM donors_stats {where} ORDER BY id", args)],
         ["id", "faculty", "category", "study_year", "booth_id", "created_at"], "zgloszenia.csv")

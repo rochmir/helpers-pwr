@@ -30,7 +30,7 @@ let wired = false;
 let cupClosed = false;
 
 const radios = () => [...document.querySelectorAll('input[name="qr-cat"]')];
-const meUrl = () => '/api/volunteer/me' + (ctx.role === 'admin' && ctx.boothId ? '?booth_id=' + encodeURIComponent(ctx.boothId) : '');
+const meUrl = () => '/api/volunteer/me' + (ctx.role !== 'volunteer' && ctx.boothId ? '?booth_id=' + encodeURIComponent(ctx.boothId) : '');
 const selectedCategory = () => {
   const r = document.querySelector('input[name="qr-cat"]:checked');
   return r ? r.value : '';
@@ -58,6 +58,7 @@ async function refresh() {
     $('#c-matches').textContent = me.matches_count ?? 0;
     $('#c-rolls').textContent = me.rolls_count ?? 0;
     applyClosed(!!me.cup_closed, me.cup_closed_message);
+    loadClose();
     refreshTimer = setTimeout(refresh, 15000);
   } catch (e) {
     if (e.status === 401) { location.reload(); return; }
@@ -149,7 +150,7 @@ async function showCode() {
   const btn = $('#qr-show');
   btn.disabled = true;
   try {
-    const r = await api('POST', '/api/volunteer/cup-qr', ctx.role === 'admin' ? { category, booth_id: ctx.boothId } : { category });
+    const r = await api('POST', '/api/volunteer/cup-qr', ctx.role !== 'volunteer' ? { category, booth_id: ctx.boothId } : { category });
     stopPoll();
     setMessage(msg, '');
     code = { id: r.id, status: 'active', scannedAt: 0 };
@@ -168,9 +169,76 @@ async function showCode() {
   }
 }
 
+// ---------- zakończenie dnia ----------
+let closeState = null; // { system, reported, status } z /api/volunteer/close-day
+const closeUrl = () => '/api/volunteer/close-day' + (ctx.role !== 'volunteer' ? '?booth_id=' + encodeURIComponent(ctx.boothId) : '');
+
+async function loadClose() {
+  if (!ctx.boothId) return;
+  try {
+    closeState = await api('GET', closeUrl());
+    const st = $('#close-day-state');
+    const txt = { pending: 'Dzień zakończony: wpisano ' + closeState.reported + ', czeka na zatwierdzenie przez administratora.',
+      approved: 'Dzień zakończony i zatwierdzony: ' + closeState.reported + '.' }[closeState.status];
+    st.hidden = !txt;
+    st.textContent = txt || '';
+  } catch (e) { /* przycisk i tak pobierze stan przy otwarciu */ }
+}
+
+function closeStep(n) {
+  $('#close-step1').hidden = n !== 1;
+  $('#close-step2').hidden = n !== 2;
+  $('#close-err').hidden = true;
+}
+
+async function openClose() {
+  await loadClose();
+  if (!closeState) return;
+  $('#close-system').textContent = closeState.system;
+  $('#close-count').value = closeState.reported ?? '';
+  checkClose();
+  closeStep(1);
+  $('#close-dialog').showModal();
+}
+
+function checkClose() {
+  const n = $('#close-count').valueAsNumber;
+  const ok = Number.isInteger(n) && n >= 0;
+  const more = ok && closeState && n > closeState.system;
+  $('#close-less').hidden = !(ok && closeState && n < closeState.system);
+  $('#close-more').hidden = !more;
+  if (more) $('#close-more').textContent = 'Po zatwierdzeniu admin dopisze ' + (n - closeState.system) + ' nowych dawców (wydział i status „Inne”).';
+}
+
+async function submitClose(ev) {
+  ev.preventDefault();
+  if (!$('#close-step2').hidden) {
+    const btn = $('#close-confirm');
+    btn.disabled = true;
+    try {
+      await api('POST', '/api/volunteer/close-day', { count: $('#close-count').valueAsNumber, ...(ctx.role !== 'volunteer' ? { booth_id: ctx.boothId } : {}) });
+      $('#close-dialog').close();
+      await loadClose();
+      setMessage(msg, 'Dzień zakończony. Liczba czeka na zatwierdzenie administratora.', 'ok');
+    } catch (e) {
+      if (e.status === 401) { location.reload(); return; }
+      $('#close-err').textContent = e.detail || e.message;
+      $('#close-err').hidden = false;
+    } finally { btn.disabled = false; }
+    return;
+  }
+  $('#close-confirm-count').textContent = $('#close-count').valueAsNumber;
+  closeStep(2);
+}
+
 function wire() {
   if (wired) return;
   wired = true;
+  $('#close-day-btn').addEventListener('click', openClose);
+  $('#close-form').addEventListener('submit', submitClose);
+  $('#close-count').addEventListener('input', checkClose);
+  $('#close-back').addEventListener('click', () => closeStep(1));
+  $('#close-cancel').addEventListener('click', () => $('#close-dialog').close());
   $('#qr-show').addEventListener('click', showCode);
   $('#qr-hide').addEventListener('click', hideQr);
   for (const r of radios()) r.addEventListener('change', syncShowButton);

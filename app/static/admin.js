@@ -1,10 +1,13 @@
 // Czesc panelu dla administratora. Logowanie i wybor rangi robi login.js, tu tylko sekcje admina.
 import { api, $, h, icon, setMessage, formatWarsaw, formatDateTime, formatDateRange, renderGenotype, getConfig, facultyLabel, qrUrl } from './common.js';
+import { initStats } from './stats-admin.js';
+import { initClosures } from './closures-admin.js';
 import { renderSocial, renderPlayerCert, renderDonorCert, renderResultCert, showDownload, makeGraphic } from './cert.js';
 
 const msg = $('#panel-msg');
 let booths = [];
 let faculties = [];
+let adminRole = 'admin'; // admin albo coordinator: koordynator nie usuwa stoisk ani kont innych rang
 
 async function guard(fn, target = msg) {
   setMessage(target, '');
@@ -16,9 +19,15 @@ async function guard(fn, target = msg) {
 }
 
 /** Wczytuje wszystkie sekcje admina (wywolywane raz po zalogowaniu administratora). */
-export async function initAdmin() {
-  await Promise.all([loadBooths(), loadVolunteers(), loadDictionary(), loadDays(), refreshTestStatus(),
-    loadHours(), loadDefaultPassword(), loadVotes(), loadWins(), loadPartners(), loadSettings(), loadLegal()]);
+export async function initAdmin(role = 'admin') {
+  adminRole = role;
+  const options = role === 'admin' ? [['admin', 'Administrator'], ['coordinator', 'Koordynator'], ['volunteer', 'Wolontariusz']]
+    : [['volunteer', 'Wolontariusz']]; // koordynator zakłada tylko wolontariuszy
+  $('#vol-role').replaceChildren(...options.map(([v, t]) => h('option', { value: v }, t)));
+  const shared = [loadBooths(), loadVolunteers(), loadHours(), loadVotes(), initStats(), initClosures()];
+  if (role !== 'admin') { await Promise.all(shared); return; }
+  await Promise.all([...shared, loadDictionary(), loadDays(), refreshTestStatus(), loadDefaultPassword(), loadWins(),
+    loadPartners(), loadSettings(), loadLegal()]);
 }
 
 async function loadHours() {
@@ -38,7 +47,7 @@ async function loadBooths() {
       const more = h('details', { class: 'row-menu' }, h('summary', { class: 'btn btn-small' }, icon('ti-dots'), 'Więcej'),
         h('div', { class: 'row-menu-list' }, act('reset-stats', 'ti-eraser', 'Wyzeruj liczniki', 'Zeruje próby i trafienia 10/10 tego stanowiska'),
           act('reset', 'ti-refresh', 'Resetuj genotyp'),
-          ...(b.is_lecture ? [] : [act('delete', 'ti-trash', 'Usuń stoisko', 'Usuń stoisko', 'btn-danger')])));
+          ...(b.is_lecture || adminRole !== 'admin' ? [] : [act('delete', 'ti-trash', 'Usuń stoisko', 'Usuń stoisko', 'btn-danger')])));
       body.append(h('tr', {},
         h('td', { class: 'mono', 'data-label': 'ID' }, b.id),
         h('td', { class: 'booth-name-cell', 'data-label': 'Nazwa' }, b.name, b.is_lecture ? h('small', { class: 'booth-note' }, 'bez wolontariusza, poza wykazami') : null),
@@ -277,18 +286,21 @@ async function loadVolunteers() {
     $('#vol-empty').hidden = list.length > 0;
     for (const v of list) {
       const roleSel = h('select', { 'data-role-login': v.login, 'aria-label': 'Ranga konta ' + v.login },
-        h('option', { value: 'volunteer' }, 'Wolontariusz'), h('option', { value: 'admin' }, 'Administrator'));
-      roleSel.value = v.role === 'admin' ? 'admin' : 'volunteer';
+        h('option', { value: 'volunteer' }, 'Wolontariusz'), h('option', { value: 'coordinator' }, 'Koordynator'),
+        h('option', { value: 'admin' }, 'Administrator'));
+      roleSel.value = v.role;
+      const locked = adminRole !== 'admin' && v.role !== 'volunteer'; // koordynator zarządza tylko wolontariuszami
+      roleSel.disabled = adminRole !== 'admin';
       const byMail = v.login.includes('@');
       body.append(h('tr', {},
         h('td', { class: 'mono' }, v.login), h('td', {}, roleSel),
         h('td', {}, v.must_change ? 'hasło startowe' : 'hasło własne', h('small', { class: 'booth-note' },
           v.last_login ? 'logowanie ' + formatDateTime(v.last_login) : 'nigdy się nie logował(a)')),
         h('td', { class: 'actions' },
-          byMail && v.role !== 'admin'
+          byMail && v.role === 'volunteer'
             ? h('button', { class: 'btn btn-small', type: 'button', 'data-vol': 'default', 'data-login': v.login }, icon('ti-key'), 'Przywróć hasło startowe')
-            : h('button', { class: 'btn btn-small', type: 'button', 'data-vol': 'reset', 'data-login': v.login }, icon('ti-key'), 'Nowe hasło'),
-          h('button', { class: 'btn btn-small', type: 'button', 'data-vol': 'delete', 'data-login': v.login }, icon('ti-trash'), 'Usuń'))));
+            : h('button', { class: 'btn btn-small', type: 'button', 'data-vol': 'reset', 'data-login': v.login, disabled: locked }, icon('ti-key'), 'Nowe hasło'),
+          h('button', { class: 'btn btn-small', type: 'button', 'data-vol': 'delete', 'data-login': v.login, disabled: locked }, icon('ti-trash'), 'Usuń'))));
     }
   });
 }

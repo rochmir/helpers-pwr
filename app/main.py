@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import auth, config, db, pages
 from .pages import STATIC_DIR, VERSIONED_PREFIX
-from .routes import accounts, admin, admin_test, cup, game, infopack, legal, login, misc, partners, stats, volunteer
+from .routes import accounts, admin, admin_test, cup, dayclose, game, infopack, legal, login, misc, partners, stats, volunteer
 
 log = logging.getLogger("helpersi")
 
@@ -75,7 +75,7 @@ async def validation_error(_: Request, exc: RequestValidationError):
     return JSONResponse({"detail": f"Niepoprawne dane{field}."}, status_code=422)
 
 
-for module in (misc, game, login, volunteer, cup, stats, partners, admin, legal, accounts, infopack):
+for module in (misc, game, login, volunteer, cup, stats, partners, admin, legal, accounts, infopack, dayclose):
     app.include_router(module.router)
 app.include_router(legal.admin_router)
 if os.environ.get("TEST_TOOLS") == "1":  # narzędzia testowe tylko lokalnie/w testach (domyślnie wyłączone)

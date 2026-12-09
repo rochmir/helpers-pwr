@@ -112,7 +112,7 @@ def test_actual_vote_gives_twenty(admin, booth, other_clients):
     assert d["category"] == "faktyczny" and d["bonus_attempts_granted"] == config.CATEGORY_BONUS["faktyczny"] == 20
     assert p.get("/api/game/me").json()["bonus_attempts"] == 20
     conn = db.connect()
-    assert [r[1] for r in conn.execute("PRAGMA table_info(donors_stats)")] == ["id", "faculty", "created_at", "category", "study_year", "booth_id"]
+    assert [r[1] for r in conn.execute("PRAGMA table_info(donors_stats)")] == ["id", "faculty", "created_at", "category", "study_year", "booth_id", "closure"]
     conn.close()
 
 
@@ -472,7 +472,7 @@ def test_migration_adds_iteration3b_columns(tmp_path, monkeypatch):
         cols = lambda t: {r[1] for r in conn.execute(f"PRAGMA table_info({t})")}
         assert {"building", "date_from", "date_to"} <= cols("booths")
         assert "kind" in cols("registration_codes") and "card_hash" not in cols("registration_codes")
-        assert cols("donors_stats") == {"id", "faculty", "created_at", "category", "study_year", "booth_id"}
+        assert cols("donors_stats") == {"id", "faculty", "created_at", "category", "study_year", "booth_id", "closure"}
         assert conn.execute("SELECT kind FROM registration_codes").fetchone()[0] == "potential"
         assert conn.execute("SELECT faculty FROM donors_stats").fetchone()[0] == "W1"
         assert conn.execute("SELECT building, date_from FROM booths").fetchone()[:] == ("", None)

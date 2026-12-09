@@ -282,7 +282,7 @@ def test_donors_stats_privacy(admin, booth, client):
     vote(client, booth)
     conn = db.connect()
     cols = [r[1] for r in conn.execute("PRAGMA table_info(donors_stats)")]
-    assert cols == ["id", "faculty", "created_at", "category", "study_year", "booth_id"]
+    assert cols == ["id", "faculty", "created_at", "category", "study_year", "booth_id", "closure"]
     row = conn.execute("SELECT * FROM donors_stats").fetchone()
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", row["created_at"])
     sid_cols = {r[1] for r in conn.execute("PRAGMA table_info(game_sessions)")}

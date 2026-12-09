@@ -971,3 +971,6 @@ details.help > p { margin-top: .4rem; }
   #vol-table select { min-width: 16rem; }
   #admin-part #vol-table td.actions { min-width: 20rem; }
 }
+
+/* koordynator: bez narzędzi administracji stroną */
+#panel.role-coordinator [data-admin-only] { display: none !important; }
