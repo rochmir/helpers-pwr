@@ -4,7 +4,9 @@ import random
 import sqlite3
 from datetime import timedelta
 
-from app import config, db, game, qrtoken
+from app import config, db
+from app.akcja import db as akcja_db
+from app.gra import logic as game, qrtoken
 
 from test_api import JSON, claim, enter, new_session, vote, volunteer
 
@@ -381,7 +383,7 @@ def test_migration_from_iteration_2(tmp_path, monkeypatch):
         b = conn.execute("SELECT * FROM booths").fetchone()
         assert (b["matches_count"], b["rolls_count"], b["current_genotype"]) == (2, 7, "0123012301")
         assert conn.execute("SELECT COUNT(*) FROM donors_stats").fetchone()[0] == 1
-        facs = db.get_dictionary(conn)["faculties"]
+        facs = akcja_db.get_dictionary(conn)["faculties"]
         assert [f["code"] for f in facs] == ["W2", "W10", "INNE"]  # kolejność zachowana, Inne na końcu (raz)
         conn.close()
 

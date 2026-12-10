@@ -3,6 +3,7 @@ a także aktualizacja seedu dokumentów prawnych i nowe ustępy regulaminów."""
 import hashlib
 
 from app import config, db, legal
+from app.gra import db as gra_db
 from test_api import JSON, enter, new_session, vote_new
 from test_iter4 import roll
 
@@ -81,8 +82,8 @@ def test_token_of_one_booth_does_not_open_another(admin, booth, other_clients):
 
 def test_empty_or_missing_token_never_matches(client, booth):
     conn = db.connect()
-    assert db.booth_by_screen_token(conn, "") is None and db.booth_by_screen_token(conn, None) is None
-    assert db.booth_by_screen_token(conn, "x" * 64) is None  # c13 nie ma tokenu (NULL)
+    assert gra_db.booth_by_screen_token(conn, "") is None and gra_db.booth_by_screen_token(conn, None) is None
+    assert gra_db.booth_by_screen_token(conn, "x" * 64) is None  # c13 nie ma tokenu (NULL)
     conn.close()
     assert client.get("/api/admin/booths/c13/screen").json() == {"url": None}
 

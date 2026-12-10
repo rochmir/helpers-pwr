@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from app import config
 from app.main import app
-from app.routes.accounts import parse_emails
+from app.akcja.routes.accounts import parse_emails
 
 DEFAULT, OWN = "Startowe-1234", "Wlasne-haslo-9"
 A, B = "ala@student.pwr.edu.pl", "ola@student.pwr.edu.pl"

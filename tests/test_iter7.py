@@ -10,7 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from app import config, db, game, legal
+from app import config, db, legal
+from app.akcja import db as akcja_db
+from app.gra import logic as game
 from test_api import JSON, claim, enter, new_session, vote, vote_new, volunteer
 
 LEGAL_DIR = Path(legal.__file__).parent / "legal"
@@ -310,7 +312,7 @@ def test_migration_from_iteration_6_keeps_data_and_is_idempotent(tmp_path, monke
         w = conn.execute("SELECT * FROM wins").fetchone()
         assert (w["token"], w["session_id"], w["submitted_at"]) == ("HG-AAAA-BBBB", None, None)
         assert conn.execute("SELECT won_token FROM game_sessions").fetchone()[0] == "HG-AAAA-BBBB"  # certyfikat gracza zostaje
-        assert db.category_counts(conn) == {"nowy": 2, "zarejestrowany": 0, "faktyczny": 0}
+        assert akcja_db.category_counts(conn) == {"nowy": 2, "zarejestrowany": 0, "faktyczny": 0}
         # istniejące kody promo i bonusy przeżywają każdy start
         assert conn.execute("SELECT status FROM promo_codes WHERE code='C13-CCCC'").fetchone()[0] == "USED"
         assert conn.execute("SELECT bonus_attempts FROM game_sessions WHERE session_id='s1'").fetchone()[0] == 15

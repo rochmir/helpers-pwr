@@ -1,8 +1,9 @@
 // Czesc panelu dla administratora. Logowanie i wybor rangi robi login.js, tu tylko sekcje admina.
-import { api, $, h, icon, setMessage, formatWarsaw, formatDateTime, formatDateRange, renderGenotype, getConfig, facultyLabel, qrUrl } from './common.js';
+import { api, $, h, icon, setMessage, formatWarsaw, formatDateTime, formatDateRange, getConfig, facultyLabel } from './common.js';
 import { initStats } from './stats-admin.js';
 import { initClosures } from './closures-admin.js';
-import { renderSocial, renderPlayerCert, renderDonorCert, renderResultCert, showDownload, makeGraphic } from './cert.js';
+import { renderSocial, renderDonorCert, showDownload, makeGraphic } from './cert.js';
+import { initGameAdmin, genotypeCell, boothGameMenu, boothGameAction, loadWins, wireGamePreviews, T, updateTestLinks, testResult, runTest, refreshTestStatus } from './gra-admin.js';
 
 const msg = $('#panel-msg');
 let booths = [];
@@ -17,6 +18,9 @@ async function guard(fn, target = msg) {
     return undefined;
   }
 }
+
+// Czesc gry (gra-admin.js) dostaje zaleznosci panelu bez importu admin.js (bez cyklu modulow).
+initGameAdmin({ guard, loadBooths, loadDays, toggleRowBox, getBooths: () => booths });
 
 /** Wczytuje wszystkie sekcje admina (wywolywane raz po zalogowaniu administratora). */
 export async function initAdmin(role = 'admin') {
@@ -42,13 +46,8 @@ async function loadBooths() {
     body.textContent = '';
     for (const b of booths) {
       const act = (a, ico, label, title, cls = '') => h('button', { class: 'btn btn-small ' + cls, type: 'button', 'data-action': a, 'data-id': b.id, title: title || label }, icon(ico), label);
-      const genotypeCell = h('div', { class: 'genotype genotype-mini', 'aria-label': 'Genotyp stoiska' });
-      renderGenotype(genotypeCell, b.current_genotype);
       const more = h('details', { class: 'row-menu' }, h('summary', { class: 'btn btn-small' }, icon('ti-dots'), 'Więcej'),
-        h('div', { class: 'row-menu-list' }, act('playlink', 'ti-link', 'Link do symulatora', 'Link do symulatora (ważny ok. 1-2 min)'),
-          b.is_lecture ? act('gamelink', 'ti-dice-5', 'Stały link do gry') : act('screen', 'ti-device-desktop', 'Link ekranu', 'Stały link ekranu stoiska bez logowania'),
-          act('reset-stats', 'ti-eraser', 'Wyzeruj liczniki', 'Zeruje próby i trafienia 10/10 tego stanowiska'),
-          act('reset', 'ti-refresh', 'Resetuj genotyp'),
+        h('div', { class: 'row-menu-list' }, ...boothGameMenu(b, act),
           ...(b.is_lecture || adminRole !== 'admin' ? [] : [act('delete', 'ti-trash', 'Usuń stoisko', 'Usuń stoisko', 'btn-danger')])));
       body.append(h('tr', {},
         h('td', { class: 'booth-name-cell', 'data-label': 'Nazwa' }, b.name, h('small', { class: 'booth-note mono' }, b.id),
@@ -56,7 +55,7 @@ async function loadBooths() {
         h('td', { 'data-label': 'Miejsce i termin' }, [b.building, formatDateRange(b.date_from, b.date_to), b.hours ? 'godz. ' + b.hours : ''].filter(Boolean).join(', ')),
         h('td', { class: 'num', 'data-label': 'Zgłoszenia' }, b.registered),
         h('td', { class: 'num', 'data-label': '10/10' }, b.matches_count), h('td', { class: 'num', 'data-label': 'Próby' }, b.rolls_count),
-        h('td', { 'data-label': 'Genotyp' }, genotypeCell),
+        h('td', { 'data-label': 'Genotyp' }, genotypeCell(b.current_genotype, 'Genotyp stoiska')),
         h('td', { class: 'actions', 'data-label': 'Akcje' },
           h('a', { class: 'btn btn-small', href: '/stoisko/' + encodeURIComponent(b.id), target: '_blank', rel: 'noopener', title: 'Otwórz ekran stoiska' }, icon('ti-device-tv'), 'Ekran'),
           b.is_lecture ? act('screen', 'ti-presentation', 'Link prezentacyjny', 'Ekran z kodem QR', 'btn-primary btn-present') : null,
@@ -75,27 +74,11 @@ $('#booths-body').addEventListener('click', async (ev) => {
   if (!btn) return;
   btn.closest('details.row-menu')?.removeAttribute('open');
   const id = btn.dataset.id;
-  if (btn.dataset.action === 'screen') { await toggleScreenRow(btn); return; }
-  if (btn.dataset.action === 'gamelink') { await toggleGameRow(btn); return; }
   if (btn.dataset.action === 'edit') { toggleEditRow(btn); return; }
-  const b = booths.find((x) => x.id === id);
+  if (await boothGameAction(btn)) return;
   const enc = encodeURIComponent(id);
   await guard(async () => {
     switch (btn.dataset.action) {
-      case 'reset-stats':
-        if (!confirm('Wyzerować liczniki stanowiska „' + (b ? b.name : id) + '” (próby: ' + (b ? b.rolls_count : '?') +
-          ', trafienia 10/10: ' + (b ? b.matches_count : '?') + ')? Zgłoszenia do statystyk i tokeny trafień zostają. Tej operacji nie można cofnąć.')) return;
-        await api('POST', '/api/admin/booths/' + enc + '/reset-stats');
-        await loadBooths();
-        setMessage(msg, 'Liczniki stanowiska wyzerowane.', 'ok');
-        return;
-      case 'playlink':
-        await showPlayLink(id, $('#booth-link-out'));
-        return;
-      case 'reset':
-        if (!confirm('Zresetować genotyp stoiska „' + id + '”?')) return;
-        await api('POST', '/api/admin/booths/' + enc + '/reset-genotype');
-        break;
       case 'delete':
         if (!confirm('Usunąć stoisko „' + id + '”? Tej operacji nie można cofnąć.')) return;
         await api('DELETE', '/api/admin/booths/' + enc);
@@ -159,83 +142,6 @@ $('#booths-body').addEventListener('click', (ev) => {
   if (btn) btn.closest('tr').remove();
 });
 
-/** Rozwija pod wierszem stoiska pole z linkiem do ekranu (zwija, gdy jest już otwarte). */
-async function toggleScreenRow(btn) {
-  const box = toggleRowBox(btn, 'screen');
-  if (!box) return;
-  await guard(async () => {
-    renderScreenLink(btn.dataset.id, box, (await api('GET', '/api/admin/booths/' + encodeURIComponent(btn.dataset.id) + '/screen')).url);
-  });
-}
-
-/** Staly link prosto do gry Prezentacji: kopiowanie, pobranie QR (SVG), wymiana. */
-async function toggleGameRow(btn) {
-  const box = toggleRowBox(btn, 'game');
-  if (!box) return;
-  const render = (r) => {
-    box.textContent = '';
-    const rotate = h('button', { class: 'btn' + (r.url ? '' : ' btn-primary'), type: 'button' }, icon(r.url ? 'ti-refresh' : 'ti-plus'), r.url ? 'Wygeneruj nowy' : 'Utwórz stały link do gry');
-    rotate.addEventListener('click', () => {
-      if (r.url && !confirm('Wygenerować nowy stały link do gry? Poprzedni link i jego kod QR przestaną działać.')) return;
-      guard(async () => render(await api('POST', '/api/admin/presentation-play-link')));
-    });
-    if (!r.url) { box.append(rotate); return; }
-    box.append(h('label', {}, 'Stały link prosto do gry (bez kodu QR zmienianego co minutę)'),
-      h('input', { type: 'text', class: 'link-input', readonly: true, value: r.url }),
-      h('div', { class: 'copy-row' },
-        h('button', { class: 'btn btn-primary', type: 'button', 'data-screen': 'copy' }, icon('ti-copy'), 'Kopiuj'),
-        h('a', { class: 'btn', href: qrUrl(r.path), download: 'qr-gra-prezentacja.svg' }, icon('ti-download'), 'Pobierz QR (SVG)'),
-        rotate,
-        h('span', { class: 'hint', role: 'status' })));
-  };
-  await guard(async () => render(await api('GET', '/api/admin/presentation-play-link')));
-}
-
-/** Pokazuje link do ekranu stoiska albo przycisk jego utworzenia, gdy linku jeszcze nie ma. */
-function renderScreenLink(id, box, url) {
-  box.textContent = '';
-  if (!url) {
-    box.append(h('button', { class: 'btn btn-primary', type: 'button', 'data-screen': 'create', 'data-id': id }, icon('ti-plus'), 'Utwórz link'));
-    return;
-  }
-  box.append(h('label', {}, 'Link do ekranu stoiska'),
-    h('input', { type: 'text', class: 'link-input', readonly: true, value: url }),
-    h('div', { class: 'copy-row' },
-      h('button', { class: 'btn btn-primary', type: 'button', 'data-screen': 'copy' }, icon('ti-copy'), 'Kopiuj'),
-      h('button', { class: 'btn', type: 'button', 'data-screen': 'rotate', 'data-id': id }, icon('ti-refresh'), 'Wygeneruj nowy'),
-      h('span', { class: 'hint', role: 'status' })));
-}
-
-$('#booths-body').addEventListener('focusin', (ev) => { if (ev.target.classList.contains('link-input')) ev.target.select(); });
-
-$('#booths-body').addEventListener('click', async (ev) => {
-  const btn = ev.target.closest('button[data-screen]');
-  if (!btn) return;
-  const box = btn.closest('.inline-form');
-  const kind = btn.dataset.screen;
-  if (kind === 'copy') {
-    const input = box.querySelector('input');
-    const status = box.querySelector('.hint');
-    try {
-      await navigator.clipboard.writeText(input.value);
-      status.textContent = 'Skopiowano.';
-    } catch (e) {
-      input.focus();
-      input.select();
-      let ok = false;
-      try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
-      status.textContent = ok ? 'Skopiowano.' : 'Zaznaczono link, skopiuj go ręcznie (Ctrl+C).';
-    }
-    return;
-  }
-  const lecture = btn.dataset.id === 'zajecia';
-  if (kind === 'rotate' && !confirm(lecture ? 'Wygenerować nowy link prezentacyjny? Poprzednie linki nadal będą działać.' : 'Wygenerować nowy link? Poprzedni przestanie działać, a ekrany otwarte ze starym linkiem stracą kod QR.')) return;
-  await guard(async () => {
-    renderScreenLink(btn.dataset.id, box, (await api('POST', '/api/admin/booths/' + encodeURIComponent(btn.dataset.id) + '/screen')).url);
-    if (kind === 'rotate') box.querySelector('.hint').textContent = (lecture ? 'Nowy link gotowy. Poprzednie nadal działają.' : 'Nowy link gotowy. Poprzedni nie działa.');
-  });
-});
-
 $('#booth-form').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   await guard(async () => {
@@ -247,17 +153,6 @@ $('#booth-form').addEventListener('submit', async (ev) => {
   });
 });
 
-$('#reset-all-stats').addEventListener('click', async () => {
-  const word = prompt('Wyzerować liczniki prób i trafień 10/10 WSZYSTKICH stanowisk (także Prezentacji)? Zgłoszenia do statystyk i tokeny trafień zostają.\n\nWpisz ZERUJ, aby potwierdzić:');
-  if (word === null) return;
-  if (word.trim().toUpperCase() !== 'ZERUJ') { setMessage(msg, 'Nie wyzerowano: potwierdzenie musi brzmieć ZERUJ.', 'error'); return; }
-  await guard(async () => {
-    const r = await api('POST', '/api/admin/booths/reset-stats');
-    await loadBooths();
-    setMessage(msg, 'Wyzerowano liczniki ' + r.booths + ' stanowisk.', 'ok');
-  });
-});
-
 $('#hours-form').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   await guard(async () => {
@@ -266,17 +161,6 @@ $('#hours-form').addEventListener('submit', async (ev) => {
     setMessage(msg, 'Godziny stanowisk zapisane.', 'ok');
   });
 });
-
-/** Pokazuje aktualny link do symulatora stoiska (token QR; admin dostaje go ze stanu stoiska). */
-async function showPlayLink(boothId, el) {
-  const st = await api('GET', '/api/booth/' + encodeURIComponent(boothId) + '/state');
-  if (!st.play_path) throw new Error('Nie udało się pobrać linku do symulatora.');
-  el.hidden = false;
-  el.className = 'inline-result msg msg-info';
-  el.textContent = '';
-  el.append(h('p', {}, 'Link do symulatora dla stoiska „' + boothId + '” (ważny ok. 2-3 minut od teraz; przepustka po wejściu trwa 30 minut):'),
-    h('a', { href: st.play_path, target: '_blank', rel: 'noopener' }, location.origin + st.play_path));
-}
 
 // ---------- konta wolontariuszy ----------
 async function loadVolunteers() {
@@ -626,42 +510,6 @@ $('#students-form').addEventListener('submit', async (ev) => {
   });
 });
 
-// ---------- trafienia 10/10 ----------
-let allWins = [];
-
-function renderWins() {
-  const q = $('#wins-filter').value.trim().toUpperCase();
-  const rows = allWins.filter((w) => !q || String(w.token).toUpperCase().includes(q));
-  const body = $('#wins-body');
-  body.textContent = '';
-  for (const w of rows) {
-    body.append(h('tr', {}, h('td', {}, w.seq), h('td', { class: 'mono' }, w.token), h('td', {}, genotypeCell(w.genotype)),
-      h('td', {}, w.booth_name || w.booth_id), h('td', {}, formatWarsaw(w.won_at)),
-      h('td', {}, w.submitted_at
-        ? h('span', { class: 'status-tag tag-used' }, 'wykorzystany ' + formatWarsaw(w.submitted_at))
-        : h('span', { class: 'status-tag tag-active' }, 'niewykorzystany'))));
-  }
-  $('#wins-empty').hidden = rows.length > 0;
-  $('#wins-empty').textContent = allWins.length ? 'Brak trafień pasujących do filtra.' : 'Brak trafień.';
-}
-
-function genotypeCell(g) {
-  const el = h('div', { class: 'genotype genotype-mini', 'aria-label': 'Genotyp' });
-  renderGenotype(el, g);
-  return el;
-}
-
-async function loadWins() {
-  await guard(async () => {
-    const r = await api('GET', '/api/admin/wins');
-    allWins = r.wins || [];
-    $('#wins-count').textContent = 'Prawdziwych trafień 10/10: ' + r.count;
-    renderWins();
-  });
-}
-$('#wins-filter').addEventListener('input', renderWins);
-$('#wins-refresh').addEventListener('click', loadWins);
-
 // ---------- partnerzy ----------
 let partnerIds = [];
 
@@ -770,11 +618,7 @@ $('#settings-form').addEventListener('submit', async (ev) => {
 });
 
 // ---------- podglad grafik (tylko lokalnie, bez zapisu na serwerze) ----------
-graphicButton('#pv-player-btn', '#pv-player-out', async (out) => {
-  const canvas = await renderPlayerCert({ nick: $('#pv-player-nick').value, genotype: '0123012301', wonAt: new Date().toISOString(),
-    token: 'HG-TEST-0001', boothName: 'Stoisko testowe' });
-  await showDownload(canvas, out, 'podglad-certyfikat-gracza.png');
-});
+wireGamePreviews(graphicButton);
 
 graphicButton('#pv-donor-btn', '#pv-donor-out', async (out) => {
   const sel = $('#pv-donor-faculty');
@@ -784,15 +628,7 @@ graphicButton('#pv-donor-btn', '#pv-donor-out', async (out) => {
   await showDownload(canvas, out, 'podglad-certyfikat-dawcy.png');
 });
 
-graphicButton('#pv-result-btn', '#pv-result-out', async (out) => {
-  const best = Math.max(0, Math.min(10, Number($('#pv-result-best').value) || 0));
-  const canvas = await renderResultCert({ nick: $('#pv-result-nick').value, best, boothName: 'Stoisko testowe', date: new Date().toISOString() });
-  await showDownload(canvas, out, 'podglad-wynik-symulatora.png');
-});
-
-// ---------- testy ----------
-const T = '/api/admin/test/';
-
+// ---------- testy: sztuczne zgłoszenia (narzędzia gry są w gra-admin.js) ----------
 function fillBoothSelects() {
   for (const [id, withEmpty] of [['#t-booth', false], ['#t-fake-booth', true]]) {
     const sel = $(id);
@@ -807,76 +643,6 @@ function fillBoothSelects() {
   }
   updateTestLinks();
 }
-
-function updateTestLinks() {
-  const id = $('#t-booth').value;
-  $('#t-watch-link').href = id ? '/stoisko/' + encodeURIComponent(id) : '/';
-}
-$('#t-booth').addEventListener('change', updateTestLinks);
-$('#t-play-link').addEventListener('click', () => runTest($('#t-arm-result'), async () => {
-  const id = $('#t-booth').value;
-  if (!id) throw new Error('Wybierz stoisko.');
-  await showPlayLink(id, $('#t-arm-result'));
-}));
-
-/** Wynik/blad pod przyciskiem testowym. */
-function testResult(el, text, kind) {
-  el.hidden = !text;
-  el.textContent = text || '';
-  el.className = 'inline-result msg msg-' + kind;
-}
-
-async function runTest(el, fn) {
-  try { await fn(); } catch (e) {
-    if (e.status === 401) { location.reload(); return; }
-    testResult(el, e.detail || e.message, 'error');
-  }
-}
-
-async function refreshTestStatus() {
-  const el = $('#t-status');
-  try {
-    const st = await api('GET', T + 'status');
-    el.textContent = (st.game_session ? 'Sesja gry: jest' : 'Sesja gry: brak (otwórz link do symulatora w tej przeglądarce)')
-      + ' · Uzbrojone 10/10: ' + (st.armed ? 'tak' : 'nie')
-      + ' · Pozostałe próby: ' + (st.attempts_left === null ? '-' : st.attempts_left);
-  } catch (e) {
-    if (e.status === 401) { location.reload(); return; }
-    el.textContent = 'Błąd: ' + (e.detail || e.message);
-  }
-}
-$('#t-refresh').addEventListener('click', refreshTestStatus);
-
-$('#t-arm').addEventListener('click', () => runTest($('#t-arm-result'), async () => {
-  await api('POST', T + 'arm-win');
-  testResult($('#t-arm-result'), 'Uzbrojone: następna próba w tej przeglądarce da 10/10. Otwórz symulator przez „Link do symulatora”, wybierz stoisko i kliknij „Sprawdź parametry”.', 'ok');
-  await refreshTestStatus();
-}));
-
-$('#t-reset').addEventListener('click', () => runTest($('#t-arm-result'), async () => {
-  const r = await api('POST', T + 'reset-my-game');
-  testResult($('#t-arm-result'), 'Próby zresetowane. Pozostałe próby dziś: ' + r.attempts_left + '.', 'ok');
-  await refreshTestStatus();
-}));
-
-$('#t-force').addEventListener('click', () => runTest($('#t-force-result'), async () => {
-  const id = $('#t-booth').value;
-  if (!id) throw new Error('Wybierz stoisko.');
-  const r = await api('POST', T + 'force-win', { booth_id: id });
-  const box = $('#t-force-result');
-  box.hidden = false;
-  box.className = 'inline-result msg msg-ok';
-  box.textContent = '';
-  const oldG = h('div', { class: 'genotype genotype-mini' });
-  const newG = h('div', { class: 'genotype genotype-mini' });
-  renderGenotype(oldG, r.old_genotype);
-  renderGenotype(newG, r.new_genotype);
-  box.append(h('p', {}, 'Trafienie wymuszone na stoisku „' + id + '”.'),
-    h('p', {}, 'Stary genotyp: ', oldG), h('p', {}, 'Nowy genotyp: ', newG),
-    h('a', { href: '/stoisko/' + encodeURIComponent(id), target: '_blank', rel: 'noopener' }, 'Zobacz ekran stoiska'));
-  await loadBooths();
-}));
-
 $('#t-fake').addEventListener('click', () => runTest($('#t-fake-result'), async () => {
   const body = { count: Number($('#t-fake-count').value) };
   if ($('#t-fake-booth').value) body.booth_id = $('#t-fake-booth').value;
@@ -885,76 +651,6 @@ $('#t-fake').addEventListener('click', () => runTest($('#t-fake-result'), async 
   testResult($('#t-fake-result'), 'Dodano testowych zgłoszeń: ' + r.created + '.', 'ok');
   await loadBooths();
 }));
-
-$('#t-wipe-confirm').addEventListener('input', () => {
-  $('#t-wipe').disabled = $('#t-wipe-confirm').value.trim() !== 'USUŃ';
-});
-
-$('#t-wipe').addEventListener('click', () => runTest($('#t-wipe-result'), async () => {
-  if (!confirm('Na pewno usunąć wszystkie zgłoszenia i dane graczy? Tej operacji nie można cofnąć.')) return;
-  await api('POST', T + 'wipe', { confirm: $('#t-wipe-confirm').value.trim() });
-  $('#t-wipe-confirm').value = '';
-  $('#t-wipe').disabled = true;
-  testResult($('#t-wipe-result'), 'Dane testowe wyczyszczone. Stoiska dostały nowe genotypy.', 'ok');
-  await Promise.all([loadBooths(), loadDays(), refreshTestStatus()]);
-}));
-
-// ---------- weryfikacja Tokenu Losu (Komisja Konkursowa, §6.2 regulaminu) ----------
-let checkedToken = null;
-
-function checkLine(el, ok, text) {
-  el.textContent = '';
-  el.className = ok === null ? '' : ok ? 'check-ok' : 'check-bad';
-  el.append(icon(ok === null ? 'ti-info-circle' : ok ? 'ti-circle-check' : 'ti-circle-x'), ' ' + text);
-}
-
-function showToken(r) {
-  checkedToken = r.exists ? r.token : null;
-  $('#token-result').hidden = false;
-  checkLine($('#tc-exists'), r.exists, r.exists ? '1. Token istnieje w rejestrze wygranych 10/10.' : '1. Tokenu nie ma w rejestrze wygranych 10/10 (' + r.token + ').');
-  const g = $('#token-genotype');
-  g.hidden = !r.exists;
-  if (r.exists) renderGenotype(g, r.genotype);
-  checkLine($('#tc-pattern'), null, r.exists
-    ? '2. Wzór i data z rejestru (porównaj z grafiką): ' + formatWarsaw(r.won_at) + ', stoisko: ' + (r.booth_name || '-') + '.'
-    : '2. Brak wzoru i daty do porównania.');
-  checkLine($('#tc-unused'), r.exists ? !r.submitted_at : false, r.exists
-    ? (r.submitted_at ? '3. Token był już wykorzystany w zgłoszeniu (' + formatWarsaw(r.submitted_at) + ').' : '3. Token nie został wykorzystany we wcześniejszym zgłoszeniu.')
-    : '3. Nie dotyczy.');
-  $('#token-meta').textContent = r.exists ? 'Token: ' + r.token : '';
-  $('#token-submit').hidden = !(r.exists && !r.submitted_at);
-  $('#token-unsubmit').hidden = !(r.exists && r.submitted_at);
-}
-
-async function lookupToken(value) {
-  await guard(async () => {
-    showToken(await api('GET', '/api/admin/tokens/' + encodeURIComponent(value)));
-  });
-}
-
-$('#token-form').addEventListener('submit', (ev) => {
-  ev.preventDefault();
-  lookupToken($('#token-input').value);
-});
-
-$('#token-submit').addEventListener('click', async () => {
-  if (!checkedToken) return;
-  await guard(async () => {
-    await api('POST', '/api/admin/tokens/' + encodeURIComponent(checkedToken) + '/submit');
-    setMessage(msg, 'Token oznaczony jako wykorzystany.', 'ok');
-    await Promise.all([lookupToken(checkedToken), loadWins()]);
-  });
-});
-
-$('#token-unsubmit').addEventListener('click', async () => {
-  if (!checkedToken) return;
-  if (!confirm('Cofnąć oznaczenie tokenu jako wykorzystanego?')) return;
-  await guard(async () => {
-    await api('POST', '/api/admin/tokens/' + encodeURIComponent(checkedToken) + '/unsubmit');
-    setMessage(msg, 'Oznaczenie cofnięte.', 'ok');
-    await Promise.all([lookupToken(checkedToken), loadWins()]);
-  });
-});
 
 // ---------- regulaminy i dokumenty ----------
 const legalForm = $('#legal-form');

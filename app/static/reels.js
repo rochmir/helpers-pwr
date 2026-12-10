@@ -2,7 +2,8 @@
 // srodkowy lezy na linii wyplat. Bebny startuja razem (rozmycie ruchu), po czym zatrzymuja sie kolejno od lewej:
 // im dalej, tym dluzej i wolniej (napiecie), a kazdy hamuje z lekkim przeregulowaniem (odbicie).
 // Uzywane na /graj (maszyna gracza) i na ekranie stoiska (nakladka "Zebrano Genotyp 10/10!").
-import { h, sleep, SHAPE_ICONS, SHAPE_NAMES } from './common.js';
+import { h, sleep } from './common.js';
+import { SHAPE_ICONS, SHAPE_NAMES } from './gra-common.js';
 
 export function prefersReducedMotion() {
   try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }

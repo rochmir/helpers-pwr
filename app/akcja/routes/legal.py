@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 
-from .. import auth, config, db, legal, pages
+from ... import auth, config, db, legal, pages
 
 router = APIRouter()
 admin_router = APIRouter(prefix="/api/admin/legal")

@@ -1,4 +1,5 @@
-import { api, $, h, boothText, formatWarsawLong, setMessage, storageGet, storageSet, storageRemove, sleep, shapeEl, getConfig } from './common.js';
+import { api, $, h, boothText, formatWarsawLong, setMessage, storageGet, storageSet, storageRemove, sleep, getConfig } from './common.js';
+import { shapeEl } from './gra-common.js';
 import { renderPlayerCert, renderResultCert, showDownload, makeGraphic } from './cert.js';
 import { spinReels, buildReels, showReels, prefersReducedMotion, confetti } from './reels.js';
 

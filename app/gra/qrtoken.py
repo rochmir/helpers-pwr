@@ -10,7 +10,7 @@ import base64
 import hashlib
 import hmac
 
-from . import config
+from .. import config
 
 LENGTH = 10
 VALID_MINUTES = 3  # bieżąca + 2 poprzednie

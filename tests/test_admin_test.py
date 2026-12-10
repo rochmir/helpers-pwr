@@ -3,7 +3,9 @@ import sqlite3
 
 import pytest
 
-from app import config, db, testing
+from app import config, db
+from app.akcja import db as akcja_db
+from app.gra import testing
 
 from test_api import new_session, vote
 
@@ -30,7 +32,7 @@ def test_migration_drops_major(tmp_path, monkeypatch):
         row = conn.execute("SELECT * FROM donors_stats").fetchone()
         assert (row["faculty"], row["category"], row["study_year"], row["booth_id"]) == ("W4N", "nowy", None, None)
         assert config.warsaw_date(row["created_at"]) == "2026-10-01"  # doba z dawnego registered_date zostaje
-        assert db.get_dictionary(conn) == {"_note": "n", "faculties": [{"code": "W4N", "name": "Informatyki"}, {"code": "INNE", "name": "Inne"}]}
+        assert akcja_db.get_dictionary(conn) == {"_note": "n", "faculties": [{"code": "W4N", "name": "Informatyki"}, {"code": "INNE", "name": "Inne"}]}
         conn.close()
 
 
@@ -72,7 +74,7 @@ def test_arm_win_requires_session(admin):
 
 
 def test_arm_win_wins_even_after_has_won(admin, booth, monkeypatch):
-    from app import game
+    from app.gra import logic as game
     new_session(admin, booth)
     monkeypatch.setattr(game, "is_win", lambda rng=None: False)
     conn = db.connect()
@@ -92,7 +94,7 @@ def test_arm_win_wins_even_after_has_won(admin, booth, monkeypatch):
 
 
 def test_arm_not_consumed_when_limit_reached(admin, booth, monkeypatch):
-    from app import game
+    from app.gra import logic as game
     monkeypatch.setattr(game, "is_win", lambda rng=None: False)
     new_session(admin, booth)
     for _ in range(5):
@@ -103,7 +105,7 @@ def test_arm_not_consumed_when_limit_reached(admin, booth, monkeypatch):
 
 
 def test_reset_my_game(admin, booth, monkeypatch):
-    from app import game
+    from app.gra import logic as game
     monkeypatch.setattr(game, "is_win", lambda rng=None: True)
     new_session(admin, booth)
     assert admin.post("/api/game/roll", json={"booth_id": booth}).json()["has_won"] is True
@@ -132,7 +134,7 @@ def test_fake_registrations(admin, booth):
                                   and x["study_year"] in years for x in rows)
     # zapisuje wyłącznie donors_stats (historyczne tabele kodów zostają puste)
     assert conn.execute("SELECT COUNT(*) FROM registration_codes").fetchone()[0] == 0
-    codes = {f["code"] for f in db.get_dictionary(conn)["faculties"]}
+    codes = {f["code"] for f in akcja_db.get_dictionary(conn)["faculties"]}
     assert all(x["faculty"] in codes for x in conn.execute("SELECT faculty FROM donors_stats"))
     conn.close()
     assert admin.post("/api/admin/test/fake-registrations", json={"count": 0}).status_code == 422
@@ -147,7 +149,7 @@ def test_fake_registrations_without_booths_409(admin):
 
 # --- wipe -----------------------------------------------------------------------
 def test_wipe(admin, booth, client, monkeypatch):
-    from app import game
+    from app.gra import logic as game
     monkeypatch.setattr(game, "is_win", lambda rng=None: True)
     new_session(admin, booth)
     admin.post("/api/game/roll", json={"booth_id": booth})

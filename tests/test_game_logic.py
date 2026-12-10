@@ -1,7 +1,7 @@
 import random
 from collections import Counter
 
-from app import game
+from app.gra import logic as game
 
 
 def count_matches(a: str, b: str) -> int:

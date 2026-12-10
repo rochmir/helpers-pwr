@@ -14,7 +14,7 @@ WEBP_BYTES = b"RIFF\x18\x00\x00\x00WEBPVP8 \x0c\x00\x00\x000\x01\x00\x9d\x01\x2a
 @pytest.fixture(scope="module", autouse=True)
 def _ensure_infopack_router():
     from app.main import app
-    from app.routes import infopack
+    from app.akcja.routes import infopack
 
     if not any(getattr(r, "path", None) == "/api/infopack" for r in app.routes):
         app.include_router(infopack.router)

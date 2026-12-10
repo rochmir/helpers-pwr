@@ -8,8 +8,10 @@ from datetime import timedelta
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from .. import auth, config, db, qrtoken
-from .game import attempts_left
+from ... import auth, config, db
+from ...gra import qrtoken
+from ...gra.routes.game import attempts_left
+from .. import db as akcja_db
 
 router = APIRouter()
 BAD_QR = "Nieprawidłowy kod QR. Podejdź do stanowiska po nowy kod."
@@ -48,7 +50,7 @@ def _play_path(booth_id: str) -> str:
 
 @router.get("/api/dictionary/faculties")
 def faculties(conn: sqlite3.Connection = Depends(db.get_db)):
-    return {"faculties": db.get_dictionary(conn)["faculties"],
+    return {"faculties": akcja_db.get_dictionary(conn)["faculties"],
             "study_years": [{"code": c, "label": label} for c, label in config.STUDY_YEARS]}
 
 
@@ -138,7 +140,7 @@ def vote(body: VoteIn, sid: str | None = Depends(auth.optional_game_session),
             raise HTTPException(409, ALREADY_VOTED)
         if not s["cup_claim_category"] or not s["cup_claim_until"] or s["cup_claim_until"] <= config.now_iso():
             raise HTTPException(403, CLAIM_EXPIRED)
-        fac = next((f for f in db.get_dictionary(conn)["faculties"] if f["code"] == body.faculty), None)
+        fac = next((f for f in akcja_db.get_dictionary(conn)["faculties"] if f["code"] == body.faculty), None)
         if fac is None:
             raise HTTPException(422, "Nieznany wydział.")
         if body.study_year not in dict(config.STUDY_YEARS):

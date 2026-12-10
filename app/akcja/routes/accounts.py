@@ -8,7 +8,7 @@ from argon2.exceptions import InvalidHashError, VerifyMismatchError
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 
-from .. import auth, config, db
+from ... import auth, config, db
 
 router = APIRouter()
 # bez „/” i spacji: e-mail jest też fragmentem adresu w /api/admin/volunteers/{login}

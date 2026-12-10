@@ -1,4 +1,5 @@
-import { api, $, renderGenotype, qrUrl } from './common.js';
+import { api, $, qrUrl } from './common.js';
+import { renderGenotype } from './gra-common.js';
 import { spinReels, prefersReducedMotion, confetti } from './reels.js';
 
 const segments = location.pathname.split('/').filter(Boolean);

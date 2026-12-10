@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 
-from .. import auth, config, db
+from ... import auth, config, db
 
 router = APIRouter()
 MAX_BYTES = 1_500_000

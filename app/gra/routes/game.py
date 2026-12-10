@@ -9,7 +9,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from .. import auth, config, db, game, qrtoken, testing
+from ... import auth, config, db
+from .. import db as gra_db, logic as game, qrtoken, testing
 
 router = APIRouter()
 SCAN_AGAIN = "Zeskanuj ponownie kod QR ze stoiska."
@@ -38,7 +39,7 @@ class EnterIn(BaseModel):
 
 
 def play_key_valid(conn: sqlite3.Connection, key: str) -> bool:
-    expected = db.get_setting(conn, db.PLAY_KEY_SETTING)
+    expected = db.get_setting(conn, gra_db.PLAY_KEY_SETTING)
     return bool(expected and key) and hmac.compare_digest(key.encode(), expected.encode())
 
 
@@ -104,7 +105,7 @@ def booth_state(booth_id: str, staff: dict | None = Depends(auth.optional_staff)
 @router.get("/api/screen/{token}/state")
 def screen_state(token: str, conn: sqlite3.Connection = Depends(db.get_db)):
     """Stan stanowiska dla publicznego ekranu /ekran/{token}; bez logowania, zły token = 404."""
-    b = db.booth_by_screen_token(conn, token)
+    b = gra_db.booth_by_screen_token(conn, token)
     if b is None:
         raise HTTPException(404, "Nie znaleziono ekranu.")
     is_open = booth_open(b)  # poza oknem dat ekran pokazuje „zamknięte” (bez linku do gry)
@@ -193,7 +194,7 @@ def _roll(conn: sqlite3.Connection, sid: str, booth_id: str) -> dict:
         armed = testing.consume_arm(sid)  # trafienie z narzędzi testowych ma seq 0 i nie liczy się do numeracji
         won = dict.fromkeys(WON_FIELDS)
         if armed or (not has_won and game.is_win()):
-            db.record_win(conn, booth["id"], sid=sid, is_test=armed)
+            gra_db.record_win(conn, booth["id"], sid=sid, is_test=armed)
             conn.execute("UPDATE game_sessions SET has_won=1 WHERE session_id=?", (sid,))
             st = game_state(conn, sid)
             won = {k: st[k] for k in WON_FIELDS}

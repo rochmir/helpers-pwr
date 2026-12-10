@@ -1,4 +1,5 @@
-import { $, h, facultyLabel, setCount, pollLive, updateBars, categorySplit } from './common.js';
+import { $, h, facultyLabel } from './common.js';
+import { setCount, pollLive, updateBars, categorySplit } from './akcja-common.js';
 
 /** WZ z API jest w procentach (3 miejsca); pokazujemy go „na 1000 studentów” (x10, 2 miejsca, ta sama wartość). */
 const fmtWz = (n) => (Math.round(Number(n) * 1000) / 100).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' na 1000 studentów';

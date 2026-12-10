@@ -1,7 +1,6 @@
 """SQLite: połączenie na żądanie, schemat, seed słownika, pomocnicze zapytania."""
 from __future__ import annotations
 
-import hmac
 import json
 import logging
 import os
@@ -12,7 +11,8 @@ from pathlib import Path
 
 from argon2 import PasswordHasher
 
-from . import config, game
+from . import config
+from .gra import logic
 
 log = logging.getLogger("helpersi.db")
 hasher = PasswordHasher()
@@ -345,7 +345,6 @@ def init_db() -> None:
 
 
 LECTURE_BOOTH_ID = "zajecia"
-PLAY_KEY_SETTING = "presentation_play_key"
 LECTURE_BOOTH_NAME = "Prezentacja"  # dawniej „Zajęcia”; id zostaje, bo wiąże kody i stare linki
 # identyfikatory zarezerwowane dla tras (/ekran, /login) i stanowiska Zajęć
 RESERVED_BOOTH_IDS = frozenset({"ekran", "login", LECTURE_BOOTH_ID})
@@ -369,30 +368,6 @@ def ensure_lecture_booth(conn: sqlite3.Connection) -> None:
             conn.execute("UPDATE booths SET screen_token=? WHERE id=?", (token, LECTURE_BOOTH_ID))
 
 
-def booth_by_screen_token(conn: sqlite3.Connection, token: str | None) -> sqlite3.Row | None:
-    """Stoisko, którego ekran ma ten token. Pusty, za długi lub nie-ASCII token nie pasuje; porównanie stałoczasowe, bez wczesnego wyjścia."""
-    if not token or len(token) > 64:
-        return None
-    try:
-        given = token.encode("ascii")
-    except UnicodeEncodeError:
-        return None
-    found = None
-    for b in conn.execute("SELECT * FROM booths WHERE screen_token IS NOT NULL AND screen_token<>''"):
-        if hmac.compare_digest(given, b["screen_token"].encode()):
-            found = b
-    if found is None:
-        for r in conn.execute("SELECT code FROM lecture_old_codes"):
-            if hmac.compare_digest(given, r["code"].encode()):
-                found = conn.execute("SELECT * FROM booths WHERE id=?", (LECTURE_BOOTH_ID,)).fetchone()
-    return found
-
-
-def get_booth_hours(conn: sqlite3.Connection) -> str:
-    row = conn.execute("SELECT value FROM settings WHERE key='booth_hours'").fetchone()
-    return row[0] if row else ""
-
-
 def get_setting(conn: sqlite3.Connection, key: str, default: str = "") -> str:
     row = conn.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
     return row[0] if row else default
@@ -403,26 +378,6 @@ def set_setting(conn: sqlite3.Connection, key: str, value: str) -> None:
                  (key, value))
 
 
-def get_students(conn: sqlite3.Connection) -> dict:
-    """Liczby studentów wydziałów (LS) do Wskaźnika Zaangażowania: ``{source, counts:{kod:int}}``."""
-    try:
-        d = json.loads(get_setting(conn, "faculty_students", "{}"))
-    except ValueError:
-        d = {}
-    return {"source": d.get("source", ""), "counts": d.get("counts", {})}
-
-
-def get_dictionary(conn: sqlite3.Connection) -> dict:
-    row = conn.execute("SELECT value FROM settings WHERE key='dictionary'").fetchone()
-    return json.loads(row["value"]) if row else {"faculties": []}
-
-
-def set_dictionary(conn: sqlite3.Connection, dictionary: dict) -> None:
-    conn.execute("INSERT INTO settings(key,value) VALUES('dictionary',?) "
-                 "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-                 (json.dumps(dictionary, ensure_ascii=False),))
-
-
 # --- stoiska --------------------------------------------------------------------
 def genotype_taken(conn: sqlite3.Connection):
     return lambda g: conn.execute("SELECT 1 FROM genotype_history WHERE genotype=?", (g,)).fetchone() is not None
@@ -430,7 +385,7 @@ def genotype_taken(conn: sqlite3.Connection):
 
 def fresh_genotype(conn: sqlite3.Connection) -> str:
     """Nowy genotyp unikalny względem historii (zapis do historii robi wołający)."""
-    return game.new_genotype(genotype_taken(conn))
+    return logic.new_genotype(genotype_taken(conn))
 
 
 def create_booth(conn: sqlite3.Connection, booth_id: str, name: str, building: str = "",
@@ -476,36 +431,3 @@ def bootstrap_booths() -> None:
                     log.info("Utworzono stoisko %s", booth_id)
     finally:
         conn.close()
-
-
-def record_win(conn: sqlite3.Connection, booth_id: str, sid: str | None = None,
-               is_test: bool = False) -> tuple[str, str, str]:
-    """Trafienie genotypu stoiska: licznik, nowy unikalny genotyp, matched_at starego i wpis w ``wins``.
-    Z ``sid`` zapisuje wzór, czas i token tylko w sesji gracza (do odtworzenia jego certyfikatu), tym samym znacznikiem czasu.
-    ``is_test`` oznacza trafienie z narzędzi testowych (seq 0). Wołać w transakcji; zwraca (stary, nowy, token)."""
-    old = conn.execute("SELECT current_genotype FROM booths WHERE id=?", (booth_id,)).fetchone()[0]
-    ts = config.now_iso()
-    new = fresh_genotype(conn)
-    conn.execute("UPDATE booths SET matches_count=matches_count+1, current_genotype=?, "
-                 "genotype_updated_at=? WHERE id=?", (new, ts, booth_id))
-    conn.execute("INSERT INTO genotype_history(genotype,booth_id,created_at) VALUES(?,?,?)", (new, booth_id, ts))
-    conn.execute("UPDATE genotype_history SET matched_at=?, is_test=? WHERE genotype=?", (ts, int(is_test), old))
-    token = _insert_win(conn, old, booth_id, ts, is_test)
-    if sid is not None:
-        conn.execute("UPDATE game_sessions SET won_genotype=?, won_at=?, won_token=? WHERE session_id=?",
-                     (old, ts, token, sid))
-    return old, new, token
-
-
-def category_counts(conn: sqlite3.Connection, booth_id: str | None = None, date: str | None = None) -> dict[str, int]:
-    """Zgłoszenia do statystyk wg kategorii (wszystkie trzy klucze, domyślnie 0); ``date`` = doba Europe/Warsaw."""
-    where, args = ["1=1"], []
-    if booth_id:
-        where.append("booth_id=?"); args.append(booth_id)
-    if date:
-        start, end = config.day_bounds(date)
-        where.append("created_at>=? AND created_at<?"); args += [start, end]
-    out = dict.fromkeys(config.CUP_CATEGORIES, 0)
-    for r in conn.execute(f"SELECT category, COUNT(*) n FROM donors_stats WHERE {' AND '.join(where)} GROUP BY category", args):
-        out[r["category"]] = r["n"]
-    return out

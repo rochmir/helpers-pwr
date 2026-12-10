@@ -1,4 +1,4 @@
-"""Panel admina: stoiska, konta, słownik, ustawienia, liczby studentów, trafienia i weryfikacja Tokenu Losu, podsumowania, eksport CSV."""
+"""Panel admina akcji: stoiska, konta, słownik, ustawienia, liczby studentów, zgłoszenia, podsumowania, eksport CSV."""
 from __future__ import annotations
 
 import csv
@@ -12,7 +12,9 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 
-from .. import auth, config, db
+from ... import auth, config, db
+from ...gra import db as gra_db
+from .. import db as akcja_db
 from . import stats
 
 router = APIRouter(prefix="/api/admin")
@@ -164,94 +166,9 @@ def delete_booth(booth_id: str, _: dict = Depends(auth.require_admin), conn: sql
     return {"ok": True}
 
 
-@router.post("/booths/reset-stats")
-def reset_all_stats(_: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
-    """Zeruje liczniki symulatora (próby, trafienia 10/10) wszystkich stanowisk, także Zajęć. Zgłoszenia do statystyk,
-    historia genotypów, tokeny trafień i dzienne limity prób graczy zostają."""
-    with db.tx(conn):
-        n = conn.execute("UPDATE booths SET rolls_count=0, matches_count=0").rowcount
-    return {"ok": True, "booths": n}
-
-
-@router.post("/booths/{booth_id}/reset-stats")
-def reset_stats(booth_id: str, _: dict = Depends(auth.require_coordinator), conn: sqlite3.Connection = Depends(db.get_db)):
-    """Zeruje liczniki symulatora jednego stanowiska (jak ``/booths/reset-stats``)."""
-    with db.tx(conn):
-        if conn.execute("UPDATE booths SET rolls_count=0, matches_count=0 WHERE id=?", (booth_id,)).rowcount == 0:
-            raise HTTPException(404, "Nie ma takiego stoiska.")
-    return {"ok": True}
-
-
-@router.post("/booths/{booth_id}/reset-genotype")
-def reset_genotype(booth_id: str, _: dict = Depends(auth.require_coordinator), conn: sqlite3.Connection = Depends(db.get_db)):
-    with db.tx(conn):
-        if conn.execute("SELECT 1 FROM booths WHERE id=?", (booth_id,)).fetchone() is None:
-            raise HTTPException(404, "Nie ma takiego stoiska.")
-        ts = config.now_iso()
-        g = db.fresh_genotype(conn)
-        conn.execute("UPDATE booths SET current_genotype=?, genotype_updated_at=? WHERE id=?", (g, ts, booth_id))
-        conn.execute("INSERT INTO genotype_history(genotype,booth_id,created_at) VALUES(?,?,?)", (g, booth_id, ts))
-    return {"genotype": g}
-
-
-def _screen_view(booth_id: str, token: str | None) -> dict:
-    prefix = "prezentacja" if booth_id == db.LECTURE_BOOTH_ID else "ekran"
-    return {"url": f"{config.public_url()}/{prefix}/{token}" if token else None}
-
-
-@router.get("/booths/{booth_id}/screen")
-def get_booth_screen(booth_id: str, _: dict = Depends(auth.require_coordinator), conn: sqlite3.Connection = Depends(db.get_db)):
-    """Stały link do ekranu stoiska (albo null, gdy ekran wyłączony)."""
-    row = conn.execute("SELECT screen_token FROM booths WHERE id=?", (booth_id,)).fetchone()
-    if row is None:
-        raise HTTPException(404, "Nie ma takiego stoiska.")
-    return _screen_view(booth_id, row["screen_token"])
-
-
-@router.post("/booths/{booth_id}/screen")
-def rotate_booth_screen(booth_id: str, _: dict = Depends(auth.require_coordinator), conn: sqlite3.Connection = Depends(db.get_db)):
-    """Tworzy albo rotuje link do ekranu stoiska; poprzedni przestaje działać (poza Zajęciami: tam stare kody działają dalej)."""
-    with db.tx(conn):
-        if conn.execute("SELECT 1 FROM booths WHERE id=?", (booth_id,)).fetchone() is None:
-            raise HTTPException(404, "Nie ma takiego stoiska.")
-        # Zajęcia dostają łatwy do zapamiętania kod (wolontariusz wpisuje go ręcznie), reszta losowy token.
-        if booth_id == db.LECTURE_BOOTH_ID:
-            # Zajęcia: poprzedni kod dalej działa (trafia do lecture_old_codes), nowy nie może kolidować z żadnym istniejącym
-            prev = conn.execute("SELECT screen_token FROM booths WHERE id=?", (booth_id,)).fetchone()["screen_token"]
-            if prev:
-                conn.execute("INSERT OR IGNORE INTO lecture_old_codes(code, created_at) VALUES(?,?)", (prev, config.now_iso()))
-            while True:
-                token = db.new_lecture_screen_code()
-                if db.booth_by_screen_token(conn, token) is None:
-                    break
-        else:
-            token = secrets.token_urlsafe(16)
-        conn.execute("UPDATE booths SET screen_token=? WHERE id=?", (token, booth_id))
-    return _screen_view(booth_id, token)
-
-
-def _play_link_view(key: str) -> dict:
-    path = f"/graj?stoisko={db.LECTURE_BOOTH_ID}&k={key}" if key else None
-    return {"url": config.public_url() + path if path else None, "path": path}
-
-
-@router.get("/presentation-play-link")
-def get_play_link(_: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
-    """Stały link prosto do gry Prezentacji (bez kodu QR zmienianego co minutę), albo null."""
-    return _play_link_view(db.get_setting(conn, db.PLAY_KEY_SETTING))
-
-
-@router.post("/presentation-play-link")
-def rotate_play_link(_: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
-    """Tworzy albo wymienia stały link do gry; poprzedni przestaje działać (linki ekranu zostają)."""
-    key = secrets.token_urlsafe(16)
-    db.set_setting(conn, db.PLAY_KEY_SETTING, key)
-    return _play_link_view(key)
-
-
 @router.get("/booth-hours")
 def get_booth_hours(_: dict = Depends(auth.require_coordinator), conn: sqlite3.Connection = Depends(db.get_db)):
-    return {"hours": db.get_booth_hours(conn)}
+    return {"hours": akcja_db.get_booth_hours(conn)}
 
 
 @router.put("/booth-hours")
@@ -351,7 +268,7 @@ def delete_volunteer(login: str, staff: dict = Depends(auth.require_coordinator)
 # --- słownik --------------------------------------------------------------------
 @router.get("/dictionary")
 def get_dictionary(_: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
-    return db.get_dictionary(conn)
+    return akcja_db.get_dictionary(conn)
 
 
 @router.put("/dictionary")
@@ -375,71 +292,10 @@ def put_dictionary(body: DictionaryIn, _: dict = Depends(auth.require_admin),
         missing = sorted(used - seen)
         if missing:
             raise HTTPException(409, "Nie można usunąć wydziałów, które mają zgłoszenia: " + ", ".join(missing) + ".")
-        old = db.get_dictionary(conn)
+        old = akcja_db.get_dictionary(conn)
         # „Inne” zawsze na końcu (nie da się go zgubić ani przesunąć).
-        db.set_dictionary(conn, {"_note": old.get("_note", ""), "faculties": db.with_other_last(faculties)})
+        akcja_db.set_dictionary(conn, {"_note": old.get("_note", ""), "faculties": db.with_other_last(faculties)})
     return {"ok": True}
-
-
-# --- trafienia 10/10 i weryfikacja Tokenu Losu ----------------------------------
-def normalize_token(raw: str) -> str:
-    """Wielkie litery, bez spacji, różne myślniki jak „-”; HGXXXXXXXX dostaje myślniki HG-XXXX-XXXX."""
-    t = re.sub(r"\s+", "", re.sub(r"[\u2010-\u2015\u2212]", "-", raw or "")).upper()
-    m = re.fullmatch(r"HG-?([A-Z0-9]{4})-?([A-Z0-9]{4})", t)
-    return f"HG-{m.group(1)}-{m.group(2)}" if m else t
-
-
-def _win(conn: sqlite3.Connection, token: str) -> sqlite3.Row | None:
-    """Prawdziwe trafienie o danym tokenie (testowe traktujemy jak nieistniejące)."""
-    return conn.execute("SELECT w.token, w.genotype, w.won_at, w.submitted_at, b.name AS booth_name FROM wins w "
-                        "LEFT JOIN booths b ON b.id=w.booth_id WHERE w.token=? AND w.is_test=0",
-                        (normalize_token(token),)).fetchone()
-
-
-@router.get("/wins")
-def list_wins(_: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
-    rows = conn.execute("SELECT w.seq, w.token, w.genotype, w.booth_id, b.name AS booth_name, w.won_at, w.submitted_at "
-                        "FROM wins w LEFT JOIN booths b ON b.id=w.booth_id WHERE w.is_test=0 ORDER BY w.seq")
-    wins = [dict(r) for r in rows]
-    return {"count": len(wins), "wins": wins}
-
-
-@router.get("/tokens/{token}")
-def check_token(token: str, _: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
-    """Warunki §6.2 regulaminu Konkursu: token istnieje, ma wzór i datę z rejestru, nie był wykorzystany."""
-    w = _win(conn, token)
-    if w is None:
-        return {"exists": False, "token": normalize_token(token), "genotype": None, "won_at": None,
-                "booth_name": None, "submitted_at": None}
-    return {"exists": True, "token": w["token"], "genotype": w["genotype"], "won_at": w["won_at"],
-            "booth_name": w["booth_name"], "submitted_at": w["submitted_at"]}
-
-
-@router.post("/tokens/{token}/submit")
-def submit_token(token: str, _: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
-    """Oznacza token jako wykorzystany w zgłoszeniu (atomowo: drugi raz = 409)."""
-    t = normalize_token(token)
-    with db.tx(conn):
-        if _win(conn, t) is None:
-            raise HTTPException(404, "Nie ma takiego tokenu w rejestrze wygranych 10/10.")
-        ts = config.now_iso()
-        if conn.execute("UPDATE wins SET submitted_at=? WHERE token=? AND is_test=0 AND submitted_at IS NULL",
-                        (ts, t)).rowcount == 0:
-            raise HTTPException(409, "Ten token został już wykorzystany we wcześniejszym zgłoszeniu.")
-    return {"ok": True, "token": t, "submitted_at": ts}
-
-
-@router.post("/tokens/{token}/unsubmit")
-def unsubmit_token(token: str, _: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
-    """Cofnięcie pomyłkowego oznaczenia tokenu jako wykorzystanego."""
-    t = normalize_token(token)
-    with db.tx(conn):
-        if _win(conn, t) is None:
-            raise HTTPException(404, "Nie ma takiego tokenu w rejestrze wygranych 10/10.")
-        if conn.execute("UPDATE wins SET submitted_at=NULL WHERE token=? AND is_test=0 AND submitted_at IS NOT NULL",
-                        (t,)).rowcount == 0:
-            raise HTTPException(409, "Ten token nie jest oznaczony jako wykorzystany.")
-    return {"ok": True, "token": t}
 
 
 # --- ustawienia i liczby studentów ----------------------------------------------
@@ -493,12 +349,12 @@ def put_settings(body: SettingsIn, _: dict = Depends(auth.require_admin), conn: 
 
 @router.get("/students")
 def get_students(_: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
-    return db.get_students(conn)
+    return akcja_db.get_students(conn)
 
 
 @router.put("/students")
 def put_students(body: StudentsIn, _: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
-    known = {f["code"] for f in db.get_dictionary(conn)["faculties"]}
+    known = {f["code"] for f in akcja_db.get_dictionary(conn)["faculties"]}
     counts = {}
     for code, n in body.counts.items():
         if code not in known:
@@ -558,7 +414,7 @@ def patch_vote(vote_id: int, body: VoteEditIn, _: dict = Depends(auth.require_co
         row = conn.execute("SELECT study_year FROM donors_stats WHERE id=?", (vote_id,)).fetchone()
         if row is None:
             raise HTTPException(404, "Nie ma takiego zgłoszenia.")
-        if not any(f["code"] == body.faculty for f in db.get_dictionary(conn)["faculties"]):
+        if not any(f["code"] == body.faculty for f in akcja_db.get_dictionary(conn)["faculties"]):
             raise HTTPException(422, "Nieznany wydział.")
         if body.study_year != row["study_year"] and body.study_year not in dict(config.STUDY_YEARS):
             raise HTTPException(422, "Nieznany status.")
@@ -591,17 +447,6 @@ def summary(date: str | None = None, date_to: str | None = None, booths: str = "
     new = conn.execute(f"SELECT COUNT(*) FROM donors_stats {where}{' AND' if where else ' WHERE'} category='nowy'", args).fetchone()[0]
     total = conn.execute("SELECT COUNT(*) FROM donors_stats").fetchone()[0]
     new_total = conn.execute("SELECT COUNT(*) FROM donors_stats WHERE category='nowy'").fetchone()[0]
-    inb = f" AND id IN ({','.join('?' * len(ids))})" if ids else ""
-    if d_from is None:
-        players = conn.execute("SELECT COUNT(*) FROM game_sessions").fetchone()[0]
-        g = conn.execute(f"SELECT COALESCE(SUM(rolls_count),0) r, COALESCE(SUM(matches_count),0) m FROM booths WHERE 1=1{inb}", ids).fetchone()
-        rolls, matches = g["r"], g["m"]
-    else:
-        g = conn.execute("SELECT COUNT(*) p, COALESCE(SUM(attempts),0) r FROM game_attempts WHERE date>=? AND date<=?",
-                         (d_from, d_to)).fetchone()
-        players, rolls = g["p"], g["r"]
-        matches = sum(1 for r in conn.execute("SELECT matched_at, booth_id FROM genotype_history WHERE matched_at IS NOT NULL")
-                      if d_from <= config.warsaw_date(r["matched_at"]) <= d_to and (not ids or r["booth_id"] in ids))
     eng = stats.engagement(conn, flt=(where, args))
     # Bez liczb studentów (LS) nie ma WZ: wtedy 3 wydziały z największą liczbą osób (``wz`` = None).
     top = [f for f in eng["faculties"] if f["wz"] is not None and f["count"] > 0][:3]         or sorted((f for f in eng["faculties"] if f["count"] > 0), key=lambda f: -f["count"])[:3]
@@ -609,7 +454,7 @@ def summary(date: str | None = None, date_to: str | None = None, booths: str = "
     return {"scope": "day" if single else "all", "date": date, "date_from": d_from, "date_to": d_to, "partial": bool(ids) or (d_from is not None and not single),
             "registered": registered, "registered_total": total, "new": new, "new_total": new_total, "top": top,
             "wz": eng["overall"]["wz"], "wz_total": stats.engagement(conn)["overall"]["wz"],
-            "game": {"players": players, "rolls": rolls, "matches": matches}}
+            "game": gra_db.game_summary(conn, d_from, d_to, ids)}
 
 
 @router.get("/days")
@@ -637,7 +482,7 @@ def export_csv(set: str = "punkty", date_from: str | None = None, date_to: str |
     (długi format; nieznany kod statusu = sam kod)."""
     where, args, _ids = stats.donor_filter(date_from, date_to, booths)
     if set == "zestawienie":
-        names = {f["code"]: f["name"] for f in db.get_dictionary(conn)["faculties"]}
+        names = {f["code"]: f["name"] for f in akcja_db.get_dictionary(conn)["faculties"]}
         labels = dict(config.STUDY_YEARS) | {"inny": "Inne"}
         rows = conn.execute(f"SELECT faculty, category, study_year, COUNT(*) n FROM donors_stats {where} "
                             "GROUP BY faculty, category, study_year ORDER BY faculty, category, study_year", args).fetchall()

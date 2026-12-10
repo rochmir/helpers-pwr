@@ -8,7 +8,8 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from .. import auth, config, db
+from ... import auth, config, db
+from .. import db as akcja_db
 
 router = APIRouter()
 
@@ -47,7 +48,7 @@ def _faculty_rows(conn: sqlite3.Connection, date: str | None, flt: tuple[str, tu
     for r in conn.execute(f"SELECT faculty, category, COUNT(*) n FROM donors_stats {where} GROUP BY faculty, category", args):
         per.setdefault(r["faculty"], {})[r["category"]] = r["n"]
     out = []
-    for f in db.get_dictionary(conn)["faculties"]:
+    for f in akcja_db.get_dictionary(conn)["faculties"]:
         cats = {k: per.get(f["code"], {}).get(k, 0) for k in config.CUP_CATEGORIES}
         out.append({"code": f["code"], "name": f["name"], "count": sum(cats.values()), **cats})
     return out
@@ -62,7 +63,7 @@ def engagement(conn: sqlite3.Connection, date: str | None = None, flt: tuple[str
     """Wskaźnik Zaangażowania (WZ = LD / LS * 100, 3 miejsca po przecinku). ``faculties``: wszystkie wydziały, malejąco
     wg WZ, przy równym WZ wg LD; wydziały bez LS i „Inne” (``wz`` = None) na końcu w kolejności słownika.
     ``overall``: WZ całej akcji = suma LD / suma LS wydziałów z LS (bez „Inne”). LS zawsze całkowite, LD z doby ``date``."""
-    students = db.get_students(conn)
+    students = akcja_db.get_students(conn)
     rows, ld_sum, ls_sum = [], 0, 0
     for f in _faculty_rows(conn, date, flt):
         n = students["counts"].get(f["code"]) if f["code"] != db.OTHER_FACULTY["code"] else None
@@ -77,7 +78,7 @@ def engagement(conn: sqlite3.Connection, date: str | None = None, flt: tuple[str
 @router.get("/api/stats/live")
 def live(conn: sqlite3.Connection = Depends(db.get_db)):
     total = conn.execute("SELECT COUNT(*) FROM donors_stats").fetchone()[0]
-    cats = db.category_counts(conn)
+    cats = akcja_db.category_counts(conn)
     # Stanowisko „Zajęcia” (is_lecture) nie jest na liście stoisk; jego próby i trafienia liczą się w sumach gry.
     per_booth: dict[str, dict[str, int]] = {}  # jeden GROUP BY zamiast zapytania na każde stoisko
     for r in conn.execute("SELECT booth_id, category, COUNT(*) n FROM donors_stats GROUP BY booth_id, category"):

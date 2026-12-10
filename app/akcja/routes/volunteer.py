@@ -7,8 +7,9 @@ import sqlite3
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import auth, config, db
-from .game import booth_open
+from ... import auth, config, db
+from ...gra.routes.game import booth_open
+from .. import db as akcja_db
 
 router = APIRouter(prefix="/api/volunteer")
 
@@ -31,7 +32,7 @@ def me(booth_id: str | None = None, staff: dict = Depends(auth.require_volunteer
     booth = conn.execute("SELECT * FROM booths WHERE id=?", (bid,)).fetchone()
     if booth is None:
         raise HTTPException(404, "Nie ma takiego stoiska.")
-    counts = db.category_counts(conn, bid)
+    counts = akcja_db.category_counts(conn, bid)
     return {"role": staff["role"], "booth": {"id": booth["id"], "name": booth["name"]},
             "registered_count": sum(counts.values()),
             **{f"registered_{k}": v for k, v in counts.items()},

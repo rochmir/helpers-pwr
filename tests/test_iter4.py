@@ -4,7 +4,8 @@ import sqlite3
 
 import pytest
 
-from app import config, db, game
+from app import config, db
+from app.gra import logic as game
 from test_api import JSON, enter, new_session, vote_new, volunteer
 
 TOKEN_RE = re.compile(r"^HG-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}$")
@@ -69,7 +70,7 @@ def test_enter_consent_validation(client, booth):
 
 def test_enter_ignores_legacy_device_fields(client, booth):
     """Starszy front mógł jeszcze wysyłać device / device_ext: serwer je ignoruje i nigdzie nie zapisuje."""
-    from app import qrtoken
+    from app.gra import qrtoken
     new_session(client)
     r = client.post("/api/game/enter", json={"booth_id": booth, "t": qrtoken.current(booth), "consent": True,
                                               "device": "ab" * 32, "device_ext": "cd" * 32})
@@ -216,7 +217,7 @@ def add_points(code, n, day_iso="2026-12-08T10:00:00Z"):
 
 
 def eng(conn_date=None):
-    from app.routes import stats
+    from app.akcja.routes import stats
     conn = db.connect()
     try:
         return stats.engagement(conn, conn_date)
@@ -484,7 +485,7 @@ def test_partner_svg_internal_href_allowed(admin):
 
 
 def test_partner_file_route_blocks_traversal_and_foreign_names(admin, client, tmp_path):
-    from app.routes import partners
+    from app.akcja.routes import partners
     (partners.partners_dir().parent / "secret.png").write_bytes(PNG)
     (partners.partners_dir() / "plain.png").write_bytes(PNG)
     for name in ("..%2Fsecret.png", "%2e%2e%2fsecret.png", "plain.png", "A" * 32 + ".png", "0" * 32 + ".gif",

@@ -15,7 +15,11 @@ from fastapi.staticfiles import StaticFiles
 
 from . import auth, config, db, pages
 from .pages import STATIC_DIR, VERSIONED_PREFIX
-from .routes import accounts, admin, admin_test, cup, dayclose, game, infopack, legal, login, misc, partners, stats, volunteer
+from .akcja.routes import accounts, admin, cup, dayclose, infopack, legal, login, misc, partners, stats, volunteer
+from .akcja.routes import test as akcja_test
+from .gra import db as gra_db
+from .gra.routes import admin as gra_admin, game
+from .gra.routes import test as gra_test
 
 log = logging.getLogger("helpersi")
 
@@ -75,11 +79,12 @@ async def validation_error(_: Request, exc: RequestValidationError):
     return JSONResponse({"detail": f"Niepoprawne dane{field}."}, status_code=422)
 
 
-for module in (misc, game, login, volunteer, cup, stats, partners, admin, legal, accounts, infopack, dayclose):
+for module in (misc, game, login, volunteer, cup, stats, partners, admin, gra_admin, legal, accounts, infopack, dayclose):
     app.include_router(module.router)
 app.include_router(legal.admin_router)
 if os.environ.get("TEST_TOOLS") == "1":  # narzędzia testowe tylko lokalnie/w testach (domyślnie wyłączone)
-    app.include_router(admin_test.router)
+    app.include_router(gra_test.router)
+    app.include_router(akcja_test.router)
 
 # --- strony ---------------------------------------------------------------------
 PAGES = {"/": "index.html", "/graj": "graj.html", "/login": "login.html", "/potwierdz": "potwierdz.html",
@@ -131,7 +136,7 @@ def stoisko(booth_id: str, staff: dict | None = Depends(auth.optional_staff)):
 def _screen_booth(screen_token: str) -> bool:
     conn = db.connect()
     try:
-        return db.booth_by_screen_token(conn, screen_token) is not None
+        return gra_db.booth_by_screen_token(conn, screen_token) is not None
     finally:
         conn.close()
 
@@ -151,7 +156,7 @@ def zajecia(screen_token: str):
     Ten sam ekran co /ekran/{kod}; kod innego stanowiska albo zły kod = 404."""
     conn = db.connect()
     try:
-        booth = db.booth_by_screen_token(conn, screen_token)
+        booth = gra_db.booth_by_screen_token(conn, screen_token)
     finally:
         conn.close()
     if booth is None or not booth["is_lecture"]:

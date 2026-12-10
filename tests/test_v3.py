@@ -6,7 +6,8 @@ from datetime import timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from app import config, db, legal, qrtoken
+from app import config, db, legal
+from app.gra import qrtoken
 
 from test_api import claim, cup_token, enter, new_session, vote, vote_new, volunteer, voter
 from test_iter3 import roll, set_clock

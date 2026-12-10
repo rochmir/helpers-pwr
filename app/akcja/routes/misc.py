@@ -7,7 +7,8 @@ import sqlite3
 import segno
 from fastapi import APIRouter, Depends, HTTPException, Response
 
-from .. import config, db, legal
+from ... import config, db, legal
+from .. import db as akcja_db
 
 router = APIRouter()
 
@@ -48,4 +49,4 @@ def booths_public(conn: sqlite3.Connection = Depends(db.get_db)):
         "SELECT building, name, date_from, date_to, hours FROM booths WHERE is_lecture=0 AND (date_to IS NULL OR date_to >= ?) "
         "ORDER BY date_from IS NULL, date_from, building, name", (today,))
     return {"booths": [{"building": r["building"], "name": r["name"], "date_from": r["date_from"],
-                        "date_to": r["date_to"], "hours": r["hours"]} for r in rows], "hours": db.get_booth_hours(conn)}
+                        "date_to": r["date_to"], "hours": r["hours"]} for r in rows], "hours": akcja_db.get_booth_hours(conn)}

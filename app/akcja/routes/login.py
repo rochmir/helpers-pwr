@@ -6,7 +6,7 @@ import sqlite3
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 
-from .. import auth, config, db
+from ... import auth, config, db
 
 router = APIRouter(prefix="/api/auth")
 
