@@ -42,9 +42,9 @@ export async function initClosures() {
         if (!/^\d+$/.test(input.value.trim())) return setMessage(msg, 'Podaj liczbę całkowitą, 0 lub więcej.', 'error');
         run(() => api('PUT', '/api/admin/closures/' + key(r), { count: Number(input.value) }), 'Zapisano liczbę: ' + r.booth_name + ', ' + r.date + '.');
       });
-      const approve = h('button', { class: 'btn btn-small', type: 'button', disabled: r.status !== 'pending' }, icon('ti-check'), 'Zatwierdź');
+      const approve = h('button', { class: 'btn btn-small' + (r.status === 'pending' ? ' btn-primary' : ''), type: 'button', disabled: r.status !== 'pending' }, icon('ti-check'), 'Zatwierdź');
       approve.addEventListener('click', () => run(() => api('POST', '/api/admin/closures/' + key(r) + '/approve', {}), 'Zatwierdzono: ' + r.booth_name + ', ' + r.date + '.'));
-      const undo = h('button', { class: 'btn btn-small btn-danger', type: 'button', disabled: r.status === 'missing' }, icon('ti-arrow-back-up'), 'Cofnij');
+      const undo = h('button', { class: 'btn btn-small', type: 'button', disabled: r.status === 'missing' }, icon('ti-arrow-back-up'), 'Cofnij');
       undo.title = 'Cofnij zamknięcie dnia';
       undo.addEventListener('click', () => {
         if (!confirm('Cofnąć zamknięcie dnia: ' + r.booth_name + ', ' + r.date + '? Wpis i dopisane zgłoszenia „Inne” zostaną usunięte.')) return;

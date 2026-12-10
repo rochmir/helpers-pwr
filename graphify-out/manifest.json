@@ -138,9 +138,9 @@
     "semantic_hash": ""
   },
   "app/static/admin.js": {
-    "mtime": 1796834772.0297627,
-    "seen": 1796835331.586126,
-    "ast_hash": "2d8ba712b170d53734e275fec121374e",
+    "mtime": 1796865019.6942832,
+    "seen": 1796865267.0516288,
+    "ast_hash": "4b24b2ce83aa1675ef75c4a8e4b98654",
     "semantic_hash": ""
   },
   "app/static/cert.js": {
@@ -168,9 +168,9 @@
     "semantic_hash": ""
   },
   "app/static/login.js": {
-    "mtime": 1796834772.0273633,
-    "seen": 1796835331.586126,
-    "ast_hash": "d3a0bf7a83002136c3169644e99941eb",
+    "mtime": 1796864803.3074963,
+    "seen": 1796865267.0516288,
+    "ast_hash": "440b7c870e46af683e40f013bac84ca8",
     "semantic_hash": ""
   },
   "app/static/potwierdz.js": {
@@ -288,9 +288,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1796742433.690344,
-    "seen": 1796835331.586126,
-    "ast_hash": "bf40a9ac831367ba6b375461e802dfc5",
+    "mtime": 1796865351.079422,
+    "seen": 1796865628.0501678,
+    "ast_hash": "d0bae922febee9a5f3885b7476af3911",
     "semantic_hash": ""
   },
   "app/legal/polityka-prywatnosci.md": {
@@ -342,9 +342,9 @@
     "semantic_hash": ""
   },
   "app/static/login.html": {
-    "mtime": 1796834772.0317793,
-    "seen": 1796835331.586126,
-    "ast_hash": "64ed79fce3d1664264b07c67b4faecea",
+    "mtime": 1796865350.8308392,
+    "seen": 1796865628.0501678,
+    "ast_hash": "40909f290071d88d7fb922e7ffc1a2eb",
     "semantic_hash": ""
   },
   "app/static/potwierdz.html": {
@@ -486,9 +486,9 @@
     "semantic_hash": ""
   },
   "app/static/closures-admin.js": {
-    "mtime": 1796835318.7251058,
-    "seen": 1796835331.586126,
-    "ast_hash": "2c92d08339fd75bdc2f362d406a720cc",
+    "mtime": 1796864949.0690002,
+    "seen": 1796865267.0516288,
+    "ast_hash": "a158c705937d6c246654663a288f81ed",
     "semantic_hash": ""
   },
   "app/static/stats-admin.js": {
@@ -501,6 +501,42 @@
     "mtime": 1796834688.2515655,
     "seen": 1796835331.586126,
     "ast_hash": "afea00b69b427050c706b56fb095f593",
+    "semantic_hash": ""
+  },
+  "docs/TECHNICZNE.md": {
+    "mtime": 1796864824.4316127,
+    "seen": 1796865267.0516288,
+    "ast_hash": "c792d6887683e4e2f64fe2508b0441fd",
+    "semantic_hash": ""
+  },
+  "docs/img/panel-admina.png": {
+    "mtime": 1796865067.2871227,
+    "seen": 1796865267.0516288,
+    "ast_hash": "cec81c66c82e3f7504643a211db610d3",
+    "semantic_hash": ""
+  },
+  "docs/img/statystyki.png": {
+    "mtime": 1796865070.4027238,
+    "seen": 1796865267.0516288,
+    "ast_hash": "9bbd6e4e1ccd12e57d6786ee4db09dea",
+    "semantic_hash": ""
+  },
+  "docs/img/symulator.png": {
+    "mtime": 1796865077.1626751,
+    "seen": 1796865267.0516288,
+    "ast_hash": "5a08d674fd00098e93007ac2dda4ef1c",
+    "semantic_hash": ""
+  },
+  "docs/img/widok-stoiska.png": {
+    "mtime": 1796865395.0577712,
+    "seen": 1796865628.0501678,
+    "ast_hash": "da8febb8cd9988157818822ec7371730",
+    "semantic_hash": ""
+  },
+  "docs/img/zakonczenie-dnia.png": {
+    "mtime": 1796865068.7185116,
+    "seen": 1796865267.0516288,
+    "ast_hash": "c20c6b79a5722f41a9cfd19d0c95c041",
     "semantic_hash": ""
   }
 }

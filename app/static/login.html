@@ -167,150 +167,11 @@
 
   </div>
   <div id="admin-part" hidden>
-    <div class="row">
-      <a class="btn btn-inverted" id="export-csv" href="/api/admin/export-csv"><i class="ti ti-download" aria-hidden="true"></i> Eksport CSV: zgłoszenia (wszystkie wiersze)</a>
-      <a class="btn btn-inverted" id="export-csv-tokens" href="/api/admin/export-csv?set=stoiska"><i class="ti ti-download" aria-hidden="true"></i> Eksport CSV: zgłoszenia wg stoiska i kategorii</a>
-      <a class="btn btn-inverted" id="export-csv-zestawienie" href="/api/admin/export-csv?set=zestawienie"><i class="ti ti-download" aria-hidden="true"></i> Zestawienie: wydział × rodzaj × status</a>
-    </div>
-
-    <section id="booths-section" class="card">
-      <h2>Stoiska</h2>
-      <div class="table-wrap">
-      <table class="table" id="booths-table">
-        <thead><tr><th>ID</th><th>Nazwa</th><th>Budynek, termin, godziny</th><th>Zgłoszenia</th><th>10/10</th><th>Próby</th><th>Genotyp</th><th>Akcje</th></tr></thead>
-        <tbody id="booths-body"></tbody>
-      </table>
-      </div>
-      <form id="booth-form" class="inline-form">
-        <h3>Nowe stoisko</h3>
-        <div class="field-row">
-          <div><label for="nb-id">ID (małe litery i cyfry)</label>
-          <input type="text" id="nb-id" pattern="[a-z0-9]+" required autocapitalize="none"></div>
-          <div><label for="nb-name">Nazwa</label>
-          <input type="text" id="nb-name" required></div>
-        </div>
-        <div class="field-row">
-          <div><label for="nb-building">Budynek</label>
-          <input type="text" id="nb-building" maxlength="40" placeholder="np. C-13"></div>
-          <div><label for="nb-from">Od</label>
-          <input type="date" id="nb-from"></div>
-          <div><label for="nb-to">Do</label>
-          <input type="date" id="nb-to"></div>
-        </div>
-        <button class="btn btn-primary" type="submit"><i class="ti ti-plus" aria-hidden="true"></i> Utwórz stoisko</button>
-      </form>
-      <div class="inline-form" data-admin-only>
-        <h3>Liczniki symulatora</h3>
-        <p class="hint">Zerowanie przywraca 0 prób i 0 trafień 10/10 na wszystkich stanowiskach (np. po testach przed akcją). Jedno stanowisko wyzerujesz w menu „Więcej” w jego wierszu. Zgłoszenia do statystyk, tokeny trafień i limity prób graczy zostają. Dzienne podsumowania i grafiki liczą próby z historii gry, więc zerowanie ich nie zmienia (pełne czyszczenie danych testowych jest w narzędziach testowych).</p>
-        <button class="btn btn-danger" type="button" id="reset-all-stats"><i class="ti ti-eraser" aria-hidden="true"></i> Wyzeruj liczniki wszystkich stanowisk</button>
-      </div>
-      <form id="hours-form" class="inline-form">
-        <h3>Godziny stanowisk (wspólne)</h3>
-        <label for="booth-hours">Godziny pokazywane na /graj przy stanowiskach bez własnych godzin</label>
-        <input type="text" id="booth-hours" maxlength="60" placeholder="np. 10:00-16:00">
-        <button class="btn" type="submit"><i class="ti ti-device-floppy" aria-hidden="true"></i> Zapisz godziny</button>
-      </form>
-      <div id="booth-link-out" class="inline-result msg msg-info" hidden></div>
-    </section>
-
-    <section id="volunteers-section" class="card">
-      <h2>Konta i rangi</h2>
-      <details class="help"><summary><i class="ti ti-help-circle" aria-hidden="true"></i> Pomoc</summary><p class="hint">Wolontariusze logują się na /login adresem e-mail z listy poniżej i hasłem startowym, które muszą od razu zmienić. Administratorzy mają osobne konta (login) i dostęp do wszystkich sekcji. Zmiana rangi działa od razu, a reset hasła i usunięcie konta wylogowują użytkownika.</p></details>
-      <form id="default-password-form" class="inline-form" data-admin-only>
-        <h3>Hasło startowe</h3>
-        <p class="hint" id="default-password-state"></p>
-        <label for="default-password">Nowe hasło startowe (co najmniej 8 znaków)</label>
-        <input type="text" id="default-password" minlength="8" maxlength="256" autocomplete="off" spellcheck="false" required>
-        <button class="btn btn-primary" type="submit"><i class="ti ti-device-floppy" aria-hidden="true"></i> Zapisz hasło startowe</button>
-      </form>
-      <form id="emails-form" class="inline-form" data-admin-only>
-        <h3>Lista wolontariuszy (e-maile)</h3>
-        <label for="emails-text">Wklej kolumnę z Excela, jeden adres w wierszu. To ma być <strong>cała</strong> lista: adresy, których w niej nie ma, stracą konto.</label>
-        <textarea id="emails-text" rows="8" spellcheck="false" autocapitalize="none" required></textarea>
-        <button class="btn btn-primary" type="submit"><i class="ti ti-list-check" aria-hidden="true"></i> Sprawdź i zapisz listę</button>
-        <p class="hint" id="emails-result" role="status"></p>
-      </form>
-      <div class="table-wrap">
-      <table class="table" id="vol-table">
-        <thead><tr><th>E-mail / login</th><th>Ranga</th><th>Stan konta</th><th>Akcje</th></tr></thead>
-        <tbody id="vol-body"></tbody>
-      </table>
-      </div>
-      <p id="vol-empty" class="hint" hidden>Brak kont.</p>
-      <form id="vol-form" class="inline-form">
-        <h3>Nowe konto administratora</h3>
-        <div class="field-row">
-          <div><label for="vol-login">Login</label>
-          <input type="text" id="vol-login" required autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="32" pattern="[a-z0-9._\-]{3,32}">
-          <p class="field-warning">Nie wpisuj imienia i nazwiska. Użyj pseudonimu, np. ania-c13.</p></div>
-          <div><label for="vol-password">Hasło</label>
-          <input type="text" id="vol-password" autocomplete="off" spellcheck="false" placeholder="puste = wygeneruj" minlength="8"></div>
-        </div>
-        <label for="vol-role">Ranga</label>
-        <select id="vol-role"><option value="admin">Administrator</option></select>
-        <button class="btn btn-primary" type="submit"><i class="ti ti-user-plus" aria-hidden="true"></i> Utwórz konto</button>
-      </form>
-      <div id="vol-out" class="test-block" hidden>
-        <h3>Wiadomość z danymi logowania</h3>
-        <textarea id="vol-message" class="volunteer-message" rows="6" readonly aria-label="Gotowa wiadomość z danymi logowania"></textarea>
-        <div class="copy-row">
-          <button class="btn btn-primary" id="vol-copy" type="button"><i class="ti ti-copy" aria-hidden="true"></i> Kopiuj</button>
-          <span id="vol-copy-status" class="hint" role="status"></span>
-        </div>
-        <p class="hint">Hasło widać tylko teraz. Po zamknięciu tej strony nie da się go odczytać, można tylko ustawić nowe.</p>
-      </div>
-    </section>
-
-    <section id="infopack-section" class="card">
-      <h2>Infopack</h2>
-      <details class="help"><summary><i class="ti ti-help-circle" aria-hidden="true"></i> Pomoc</summary><p class="hint">Treść w Markdown, widoczna po zalogowaniu nad panelem. Link wpisz jako [opis](https://adres). Wgrane zdjęcie wstawia się w miejscu kursora; potem zapisz. Pusta treść ukrywa infopack.</p></details>
-      <label for="infopack-md">Treść (Markdown)</label>
-      <textarea id="infopack-md" rows="18"></textarea>
-      <label for="infopack-image">Dodaj zdjęcie (PNG, JPG, WebP, do 3 MB)</label>
-      <input type="file" id="infopack-image" accept="image/png,image/jpeg,image/webp">
-      <div class="copy-row">
-        <button class="btn btn-primary" id="infopack-save" type="button"><i class="ti ti-device-floppy" aria-hidden="true"></i> Zapisz</button>
-        <button class="btn" id="infopack-preview-btn" type="button"><i class="ti ti-eye" aria-hidden="true"></i> Podgląd</button>
-      </div>
-      <div id="infopack-msg" class="msg" hidden></div>
-      <div id="infopack-preview" class="card doc-body" hidden></div>
-    </section>
-
-    <section id="dictionary-section" class="card">
-      <h2>Słownik wydziałów</h2>
-      <details class="help"><summary><i class="ti ti-help-circle" aria-hidden="true"></i> Pomoc</summary><p class="hint">Format: {"faculties": [{"code": "...", "name": "..."}]}. Kolejność listy jest zachowana. Wydziału ze zgłoszeniami nie można usunąć, a pozycja „Inne” (kod INNE) zawsze zostaje na końcu.</p></details>
-      <textarea id="dictionary" rows="18" spellcheck="false" aria-label="Słownik wydziałów (JSON)"></textarea>
-      <button class="btn btn-primary" id="dict-save" type="button"><i class="ti ti-device-floppy" aria-hidden="true"></i> Zapisz</button>
-      <div id="dict-msg" class="msg" hidden></div>
-    </section>
-
-    <section id="students-section" class="card">
-      <h2>Liczby studentów</h2>
-      <details class="help"><summary><i class="ti ti-help-circle" aria-hidden="true"></i> Pomoc</summary><p class="hint">Liczby (LS) służą do obliczenia Wskaźnika Zaangażowania (WZ = LD / LS × 1000, czyli osoby na 1000 studentów) wydziałów i całej akcji. Wpisz oficjalną liczbę studentów wydziału. Wydział bez wpisanej liczby (puste pole) nie ma WZ i nie wlicza się do WZ całej akcji. Źródło danych jest wyświetlane publicznie na stronie Statystyki.</p></details>
-      <form id="students-form">
-        <div class="table-wrap">
-        <table class="table" id="students-table">
-          <thead><tr><th>Wydział</th><th>Liczba studentów</th></tr></thead>
-          <tbody id="students-body"></tbody>
-        </table>
-        </div>
-        <label for="students-source">Źródło danych <span class="req">*</span></label>
-        <input type="text" id="students-source" maxlength="500" placeholder="np. nazwa dokumentu i data" autocomplete="off">
-        <button class="btn btn-primary" type="submit"><i class="ti ti-device-floppy" aria-hidden="true"></i> Zapisz liczby studentów</button>
-      </form>
-    </section>
-
-    <section id="stats-section" class="card">
+    <section id="stats-section" class="card" data-group="live">
       <h2>Statystyki</h2>
       <!-- wypełnia stats-admin.js -->
     </section>
-
-    <section id="closures-section" class="card">
-      <h2>Zakończenie dnia</h2>
-      <!-- wypełnia closures-admin.js -->
-    </section>
-
-    <section id="votes-section" class="card">
+    <section id="votes-section" class="card" data-group="live">
       <h2>Zgłoszenia do statystyk</h2>
       <details class="help"><summary><i class="ti ti-help-circle" aria-hidden="true"></i> Pomoc</summary><p class="hint">Najnowsze na górze. Usunięcie od razu zmienia statystyki i nie da się go cofnąć. Student, którego zgłoszenie usuniesz, nie wyśle go ponownie z tej samej przeglądarki i zachowuje dodatkowe próby.</p></details>
       <form id="vote-add-form">
@@ -333,8 +194,11 @@
         <button class="btn btn-small" id="votes-more" type="button" hidden>Pokaż starsze</button>
       </div>
     </section>
-
-    <section id="wins-section" class="card">
+    <section id="closures-section" class="card" data-group="live">
+      <h2>Zakończenie dnia</h2>
+      <!-- wypełnia closures-admin.js -->
+    </section>
+    <section id="wins-section" class="card" data-group="contest">
       <h2>Trafienia 10/10</h2>
       <p class="status-line" id="wins-count">-</p>
       <label for="wins-filter">Filtr po tokenie</label>
@@ -348,8 +212,7 @@
       <p id="wins-empty" class="hint" hidden>Brak trafień.</p>
       <button class="btn btn-small" id="wins-refresh" type="button"><i class="ti ti-refresh" aria-hidden="true"></i> Odśwież</button>
     </section>
-
-    <section id="token-section" class="card">
+    <section id="token-section" class="card" data-group="contest">
       <h2>Weryfikacja Tokenu Losu</h2>
       <details class="help"><summary><i class="ti ti-help-circle" aria-hidden="true"></i> Pomoc</summary><p class="hint">Dla Komisji Konkursowej (§6.2 regulaminu konkursu). Wpisz token z grafiki certyfikatu w zgłoszeniu. Wielkość liter i spacje nie mają znaczenia. Tokeny z narzędzi testowych są traktowane jak nieistniejące.</p></details>
       <form id="token-form" class="inline-form">
@@ -371,81 +234,7 @@
         <button class="btn" id="token-unsubmit" type="button" hidden><i class="ti ti-arrow-back-up" aria-hidden="true"></i> Cofnij oznaczenie</button>
       </div>
     </section>
-
-    <section id="legal-section" class="card">
-      <h2>Regulaminy i dokumenty</h2>
-      <details class="help"><summary><i class="ti ti-help-circle" aria-hidden="true"></i> Pomoc</summary><p class="hint">Treści w formacie Markdown (bez surowego HTML). Zapis zmiany tytułu lub treści zwiększa numer wersji i ustawia datę ostatniej zmiany, którą widzą odwiedzający. Dokumenty bazowe (oba regulaminy i polityka prywatności) nie mogą być usunięte ani ukryte. Miejsce {{CONTACT}} w treści zastępuje adres kontaktowy z konfiguracji serwera.</p></details>
-      <div class="table-wrap">
-      <table class="table" id="legal-table">
-        <thead><tr><th>Dokument</th><th>Adres</th><th>Wersja</th><th>Ostatnia zmiana</th><th>Opublikowany</th><th>Akcje</th></tr></thead>
-        <tbody id="legal-body"></tbody>
-      </table>
-      </div>
-      <button class="btn btn-primary" id="legal-new" type="button"><i class="ti ti-plus" aria-hidden="true"></i> Nowy dokument</button>
-
-      <form id="legal-form" class="inline-form" hidden>
-        <h3 id="legal-form-title">Edycja dokumentu</h3>
-        <div id="legal-slug-wrap">
-          <label for="legal-slug">Adres (slug: małe litery, cyfry, myślniki, 3-60 znaków)</label>
-          <input type="text" id="legal-slug" maxlength="60" pattern="[a-z0-9\-]{3,60}" autocomplete="off" spellcheck="false" autocapitalize="none">
-        </div>
-        <label for="legal-title">Tytuł</label>
-        <input type="text" id="legal-title" maxlength="200" autocomplete="off" required>
-        <label for="legal-body-md">Treść (Markdown)</label>
-        <textarea id="legal-body-md" rows="22" spellcheck="false"></textarea>
-        <div class="field-row">
-          <div><label for="legal-sort">Kolejność na liście</label>
-          <input type="number" id="legal-sort" step="1" value="0"></div>
-          <div><label for="legal-published">Widoczność</label>
-          <select id="legal-published"><option value="1">Opublikowany</option><option value="0">Ukryty</option></select></div>
-        </div>
-        <div class="copy-row">
-          <button class="btn btn-primary" type="submit"><i class="ti ti-device-floppy" aria-hidden="true"></i> Zapisz</button>
-          <button class="btn" id="legal-preview-btn" type="button"><i class="ti ti-eye" aria-hidden="true"></i> Podgląd</button>
-          <button class="btn" id="legal-cancel" type="button">Zamknij edytor</button>
-        </div>
-        <div id="legal-msg" class="msg" hidden></div>
-        <div id="legal-preview" class="card doc-body" hidden></div>
-        <div id="legal-versions-wrap" hidden>
-          <h3>Starsze wersje</h3>
-          <ul class="version-list" id="legal-versions"></ul>
-        </div>
-      </form>
-    </section>
-
-    <section id="partners-section" class="card">
-      <h2>Partnerzy</h2>
-      <details class="help"><summary><i class="ti ti-help-circle" aria-hidden="true"></i> Pomoc</summary><p class="hint">Loga partnerów pojawiają się na pasku nad czerwonym pasem w certyfikatach i grafikach. Gdy lista jest pusta, paska nie ma. Pliki PNG, JPG, WebP lub SVG do 1,5 MB (SVG musi mieć width i height).</p></details>
-      <ul class="partner-grid" id="partners-list"></ul>
-      <p id="partners-empty" class="hint" hidden>Brak partnerów.</p>
-      <form id="partner-form" class="inline-form">
-        <h3>Dodaj partnera</h3>
-        <label for="partner-name">Nazwa</label>
-        <input type="text" id="partner-name" maxlength="80" autocomplete="off" required>
-        <label for="partner-file">Plik z logo</label>
-        <input type="file" id="partner-file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg" required>
-        <button class="btn btn-primary" type="submit"><i class="ti ti-upload" aria-hidden="true"></i> Dodaj partnera</button>
-      </form>
-    </section>
-
-    <section id="settings-section" class="card">
-      <h2>Ustawienia</h2>
-      <form id="settings-form">
-        <label for="set-cup-deadline">Koniec zbierania zgłoszeń do statystyk</label>
-        <input type="datetime-local" id="set-cup-deadline" step="60">
-        <p class="hint" id="set-cup-deadline-hint"></p>
-        <label for="set-contest-deadline">Koniec przyjmowania zgłoszeń do konkursu HLA</label>
-        <input type="datetime-local" id="set-contest-deadline" step="60">
-        <p class="hint" id="set-contest-deadline-hint"></p>
-        <details class="help"><summary><i class="ti ti-help-circle" aria-hidden="true"></i> Pomoc</summary><p class="hint">Czas Europe/Warsaw. Puste pole = wartość domyślna (zmienne CUP_DEADLINE i CONTEST_DEADLINE albo termin z regulaminu). Po tym terminie wolontariusze nie wydadzą kodu zgłoszenia (nowy, zarejestrowany, faktyczny), a kategoria „post” działa dalej.</p></details>
-        <label for="set-facebook">Adres profilu Facebook Samorządu (miejsce zgłoszeń konkursowych)</label>
-        <input type="url" id="set-facebook" placeholder="https://www.facebook.com/..." autocomplete="off" spellcheck="false">
-        <p class="hint">Musi zaczynać się od https://. Pusty adres = gracze zobaczą instrukcję bez linku.</p>
-        <button class="btn btn-primary" type="submit"><i class="ti ti-device-floppy" aria-hidden="true"></i> Zapisz ustawienia</button>
-      </form>
-    </section>
-
-    <section id="preview-section" class="card">
+    <section id="preview-section" class="card" data-group="contest">
       <h2><i class="ti ti-photo" aria-hidden="true"></i> Podgląd grafik</h2>
       <p class="hint">Obrazy powstają w tej przeglądarce (canvas); nic nie jest zapisywane na serwerze.</p>
 
@@ -500,9 +289,201 @@
         <div id="social-output" class="download" hidden></div>
       </div>
     </section>
+    <section id="booths-section" class="card" data-group="setup">
+      <h2>Stoiska</h2>
+      <div class="table-wrap">
+      <table class="table" id="booths-table">
+        <thead><tr><th>Nazwa (ID)</th><th>Miejsce i termin</th><th>Zgłoszenia</th><th>10/10</th><th>Próby</th><th>Genotyp</th><th>Akcje</th></tr></thead>
+        <tbody id="booths-body"></tbody>
+      </table>
+      </div>
+      <div id="booth-link-out" class="inline-result msg msg-info" hidden></div>
+      <form id="booth-form" class="inline-form">
+        <h3>Nowe stoisko</h3>
+        <div class="field-row">
+          <div><label for="nb-id">ID (małe litery i cyfry)</label>
+          <input type="text" id="nb-id" pattern="[a-z0-9]+" required autocapitalize="none"></div>
+          <div><label for="nb-name">Nazwa</label>
+          <input type="text" id="nb-name" required></div>
+        </div>
+        <div class="field-row">
+          <div><label for="nb-building">Budynek</label>
+          <input type="text" id="nb-building" maxlength="40" placeholder="np. C-13"></div>
+          <div><label for="nb-from">Od</label>
+          <input type="date" id="nb-from"></div>
+          <div><label for="nb-to">Do</label>
+          <input type="date" id="nb-to"></div>
+        </div>
+        <button class="btn btn-primary" type="submit"><i class="ti ti-plus" aria-hidden="true"></i> Utwórz stoisko</button>
+      </form>
+      <div class="inline-form" data-admin-only>
+        <h3>Liczniki symulatora</h3>
+        <p class="hint">Zerowanie przywraca 0 prób i 0 trafień 10/10 na wszystkich stanowiskach (np. po testach przed akcją). Jedno stanowisko wyzerujesz w menu „Więcej” w jego wierszu. Zgłoszenia do statystyk, tokeny trafień i limity prób graczy zostają. Dzienne podsumowania i grafiki liczą próby z historii gry, więc zerowanie ich nie zmienia (pełne czyszczenie danych testowych jest w narzędziach testowych).</p>
+        <button class="btn btn-danger" type="button" id="reset-all-stats"><i class="ti ti-eraser" aria-hidden="true"></i> Wyzeruj liczniki wszystkich stanowisk</button>
+      </div>
+      <form id="hours-form" class="inline-form">
+        <h3>Godziny stanowisk (wspólne)</h3>
+        <label for="booth-hours">Godziny pokazywane na /graj przy stanowiskach bez własnych godzin</label>
+        <input type="text" id="booth-hours" maxlength="60" placeholder="np. 10:00-16:00">
+        <button class="btn" type="submit"><i class="ti ti-device-floppy" aria-hidden="true"></i> Zapisz godziny</button>
+      </form>
+    </section>
+    <section id="volunteers-section" class="card" data-group="setup">
+      <h2>Konta i rangi</h2>
+      <details class="help"><summary><i class="ti ti-help-circle" aria-hidden="true"></i> Pomoc</summary><p class="hint">Wolontariusze logują się na /login adresem e-mail z listy poniżej i hasłem startowym, które muszą od razu zmienić. Konta koordynatorów i administratorów (login zamiast e-maila) dodasz ręcznie poniżej. Koordynator zakłada tylko konta wolontariuszy. Zmiana rangi działa od razu, a reset hasła i usunięcie konta wylogowują użytkownika.</p></details>
+      <form id="default-password-form" class="inline-form" data-admin-only>
+        <h3>Hasło startowe</h3>
+        <p class="hint" id="default-password-state"></p>
+        <label for="default-password">Nowe hasło startowe (co najmniej 8 znaków)</label>
+        <input type="text" id="default-password" minlength="8" maxlength="256" autocomplete="off" spellcheck="false" required>
+        <button class="btn btn-primary" type="submit"><i class="ti ti-device-floppy" aria-hidden="true"></i> Zapisz hasło startowe</button>
+      </form>
+      <form id="emails-form" class="inline-form" data-admin-only>
+        <h3>Lista wolontariuszy (e-maile)</h3>
+        <label for="emails-text">Wklej kolumnę z Excela, jeden adres w wierszu. To ma być <strong>cała</strong> lista: adresy, których w niej nie ma, stracą konto.</label>
+        <textarea id="emails-text" rows="8" spellcheck="false" autocapitalize="none" required></textarea>
+        <button class="btn btn-primary" type="submit"><i class="ti ti-list-check" aria-hidden="true"></i> Sprawdź i zapisz listę</button>
+        <p class="hint" id="emails-result" role="status"></p>
+      </form>
+      <div class="table-wrap">
+      <table class="table" id="vol-table">
+        <thead><tr><th>E-mail / login</th><th>Ranga</th><th>Stan konta</th><th>Akcje</th></tr></thead>
+        <tbody id="vol-body"></tbody>
+      </table>
+      </div>
+      <p id="vol-empty" class="hint" hidden>Brak kont.</p>
+      <form id="vol-form" class="inline-form">
+        <h3>Dodaj konto ręcznie</h3>
+        <div class="field-row">
+          <div><label for="vol-login">Login</label>
+          <input type="text" id="vol-login" required autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="32" pattern="[a-z0-9._\-]{3,32}">
+          <p class="field-warning">Nie wpisuj imienia i nazwiska. Użyj pseudonimu, np. ania-c13.</p></div>
+          <div><label for="vol-password">Hasło</label>
+          <input type="text" id="vol-password" autocomplete="off" spellcheck="false" placeholder="puste = wygeneruj" minlength="8"></div>
+        </div>
+        <label for="vol-role">Ranga</label>
+        <select id="vol-role"><option value="admin">Administrator</option></select>
+        <button class="btn btn-primary" type="submit"><i class="ti ti-user-plus" aria-hidden="true"></i> Utwórz konto</button>
+      </form>
+      <div id="vol-out" class="test-block" hidden>
+        <h3>Wiadomość z danymi logowania</h3>
+        <textarea id="vol-message" class="volunteer-message" rows="6" readonly aria-label="Gotowa wiadomość z danymi logowania"></textarea>
+        <div class="copy-row">
+          <button class="btn btn-primary" id="vol-copy" type="button"><i class="ti ti-copy" aria-hidden="true"></i> Kopiuj</button>
+          <span id="vol-copy-status" class="hint" role="status"></span>
+        </div>
+        <p class="hint">Hasło widać tylko teraz. Po zamknięciu tej strony nie da się go odczytać, można tylko ustawić nowe.</p>
+      </div>
+    </section>
+    <section id="faculties-section" class="card" data-group="setup">
+      <h2>Wydziały</h2>
+      <h3>Liczby studentów</h3>
+      <details class="help"><summary><i class="ti ti-help-circle" aria-hidden="true"></i> Pomoc</summary><p class="hint">Liczby (LS) służą do obliczenia Wskaźnika Zaangażowania (WZ = LD / LS × 1000, czyli osoby na 1000 studentów) wydziałów i całej akcji. Wpisz oficjalną liczbę studentów wydziału. Wydział bez wpisanej liczby (puste pole) nie ma WZ i nie wlicza się do WZ całej akcji. Źródło danych jest wyświetlane publicznie na stronie Statystyki.</p></details>
+      <form id="students-form">
+        <div class="table-wrap">
+        <table class="table" id="students-table">
+          <thead><tr><th>Wydział</th><th>Liczba studentów</th></tr></thead>
+          <tbody id="students-body"></tbody>
+        </table>
+        </div>
+        <label for="students-source">Źródło danych <span class="req">*</span></label>
+        <input type="text" id="students-source" maxlength="500" placeholder="np. nazwa dokumentu i data" autocomplete="off">
+        <button class="btn btn-primary" type="submit"><i class="ti ti-device-floppy" aria-hidden="true"></i> Zapisz liczby studentów</button>
+      </form>
+      <details class="sub-details" id="dictionary-box">
+        <summary><i class="ti ti-book" aria-hidden="true"></i> Słownik wydziałów (JSON)</summary>
+      <details class="help"><summary><i class="ti ti-help-circle" aria-hidden="true"></i> Pomoc</summary><p class="hint">Format: {"faculties": [{"code": "...", "name": "..."}]}. Kolejność listy jest zachowana. Wydziału ze zgłoszeniami nie można usunąć, a pozycja „Inne” (kod INNE) zawsze zostaje na końcu.</p></details>
+      <textarea id="dictionary" rows="18" spellcheck="false" aria-label="Słownik wydziałów (JSON)"></textarea>
+      <button class="btn btn-primary" id="dict-save" type="button"><i class="ti ti-device-floppy" aria-hidden="true"></i> Zapisz</button>
+      <div id="dict-msg" class="msg" hidden></div>
+      </details>
+    </section>
+    <section id="infopack-section" class="card" data-group="setup">
+      <h2>Infopack</h2>
+      <details class="help"><summary><i class="ti ti-help-circle" aria-hidden="true"></i> Pomoc</summary><p class="hint">Treść w Markdown, widoczna po zalogowaniu nad panelem. Link wpisz jako [opis](https://adres). Wgrane zdjęcie wstawia się w miejscu kursora; potem zapisz. Pusta treść ukrywa infopack.</p></details>
+      <label for="infopack-md">Treść (Markdown)</label>
+      <textarea id="infopack-md" rows="18"></textarea>
+      <label for="infopack-image">Dodaj zdjęcie (PNG, JPG, WebP, do 3 MB)</label>
+      <input type="file" id="infopack-image" accept="image/png,image/jpeg,image/webp">
+      <div class="copy-row">
+        <button class="btn btn-primary" id="infopack-save" type="button"><i class="ti ti-device-floppy" aria-hidden="true"></i> Zapisz</button>
+        <button class="btn" id="infopack-preview-btn" type="button"><i class="ti ti-eye" aria-hidden="true"></i> Podgląd</button>
+      </div>
+      <div id="infopack-msg" class="msg" hidden></div>
+      <div id="infopack-preview" class="card doc-body" hidden></div>
+    </section>
+    <section id="partners-section" class="card" data-group="setup">
+      <h2>Partnerzy</h2>
+      <details class="help"><summary><i class="ti ti-help-circle" aria-hidden="true"></i> Pomoc</summary><p class="hint">Loga partnerów pojawiają się na pasku nad czerwonym pasem w certyfikatach i grafikach. Gdy lista jest pusta, paska nie ma. Pliki PNG, JPG, WebP lub SVG do 1,5 MB (SVG musi mieć width i height).</p></details>
+      <ul class="partner-grid" id="partners-list"></ul>
+      <p id="partners-empty" class="hint" hidden>Brak partnerów.</p>
+      <form id="partner-form" class="inline-form">
+        <h3>Dodaj partnera</h3>
+        <label for="partner-name">Nazwa</label>
+        <input type="text" id="partner-name" maxlength="80" autocomplete="off" required>
+        <label for="partner-file">Plik z logo</label>
+        <input type="file" id="partner-file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg" required>
+        <button class="btn btn-primary" type="submit"><i class="ti ti-upload" aria-hidden="true"></i> Dodaj partnera</button>
+      </form>
+    </section>
+    <section id="legal-section" class="card" data-group="setup">
+      <h2>Regulaminy i dokumenty</h2>
+      <details class="help"><summary><i class="ti ti-help-circle" aria-hidden="true"></i> Pomoc</summary><p class="hint">Treści w formacie Markdown (bez surowego HTML). Zapis zmiany tytułu lub treści zwiększa numer wersji i ustawia datę ostatniej zmiany, którą widzą odwiedzający. Dokumenty bazowe (oba regulaminy i polityka prywatności) nie mogą być usunięte ani ukryte. Miejsce {{CONTACT}} w treści zastępuje adres kontaktowy z konfiguracji serwera.</p></details>
+      <div class="table-wrap">
+      <table class="table" id="legal-table">
+        <thead><tr><th>Dokument</th><th>Adres</th><th>Wersja</th><th>Ostatnia zmiana</th><th>Opublikowany</th><th>Akcje</th></tr></thead>
+        <tbody id="legal-body"></tbody>
+      </table>
+      </div>
+      <button class="btn btn-primary" id="legal-new" type="button"><i class="ti ti-plus" aria-hidden="true"></i> Nowy dokument</button>
 
-    <section id="tests-section" class="card card-test">
-      <h2><i class="ti ti-flask" aria-hidden="true"></i> Testy: narzędzia testowe</h2>
+      <form id="legal-form" class="inline-form" hidden>
+        <h3 id="legal-form-title">Edycja dokumentu</h3>
+        <div id="legal-slug-wrap">
+          <label for="legal-slug">Adres (slug: małe litery, cyfry, myślniki, 3-60 znaków)</label>
+          <input type="text" id="legal-slug" maxlength="60" pattern="[a-z0-9\-]{3,60}" autocomplete="off" spellcheck="false" autocapitalize="none">
+        </div>
+        <label for="legal-title">Tytuł</label>
+        <input type="text" id="legal-title" maxlength="200" autocomplete="off" required>
+        <label for="legal-body-md">Treść (Markdown)</label>
+        <textarea id="legal-body-md" rows="22" spellcheck="false"></textarea>
+        <div class="field-row">
+          <div><label for="legal-sort">Kolejność na liście</label>
+          <input type="number" id="legal-sort" step="1" value="0"></div>
+          <div><label for="legal-published">Widoczność</label>
+          <select id="legal-published"><option value="1">Opublikowany</option><option value="0">Ukryty</option></select></div>
+        </div>
+        <div class="copy-row">
+          <button class="btn btn-primary" type="submit"><i class="ti ti-device-floppy" aria-hidden="true"></i> Zapisz</button>
+          <button class="btn" id="legal-preview-btn" type="button"><i class="ti ti-eye" aria-hidden="true"></i> Podgląd</button>
+          <button class="btn" id="legal-cancel" type="button">Zamknij edytor</button>
+        </div>
+        <div id="legal-msg" class="msg" hidden></div>
+        <div id="legal-preview" class="card doc-body" hidden></div>
+        <div id="legal-versions-wrap" hidden>
+          <h3>Starsze wersje</h3>
+          <ul class="version-list" id="legal-versions"></ul>
+        </div>
+      </form>
+    </section>
+    <section id="settings-section" class="card" data-group="setup">
+      <h2>Ustawienia</h2>
+      <form id="settings-form">
+        <label for="set-cup-deadline">Koniec zbierania zgłoszeń do statystyk</label>
+        <input type="datetime-local" id="set-cup-deadline" step="60">
+        <p class="hint" id="set-cup-deadline-hint"></p>
+        <label for="set-contest-deadline">Koniec przyjmowania zgłoszeń do konkursu HLA</label>
+        <input type="datetime-local" id="set-contest-deadline" step="60">
+        <p class="hint" id="set-contest-deadline-hint"></p>
+        <details class="help"><summary><i class="ti ti-help-circle" aria-hidden="true"></i> Pomoc</summary><p class="hint">Czas Europe/Warsaw. Puste pole = wartość domyślna (zmienne CUP_DEADLINE i CONTEST_DEADLINE albo termin z regulaminu). Po tym terminie wolontariusze nie wydadzą kodu zgłoszenia (nowy, zarejestrowany, faktyczny), a kategoria „post” działa dalej.</p></details>
+        <label for="set-facebook">Adres profilu Facebook Samorządu (miejsce zgłoszeń konkursowych)</label>
+        <input type="url" id="set-facebook" placeholder="https://www.facebook.com/..." autocomplete="off" spellcheck="false">
+        <p class="hint">Musi zaczynać się od https://. Pusty adres = gracze zobaczą instrukcję bez linku.</p>
+        <button class="btn btn-primary" type="submit"><i class="ti ti-device-floppy" aria-hidden="true"></i> Zapisz ustawienia</button>
+      </form>
+    </section>
+    <section id="tests-section" class="card card-test" data-group="tests">
+      <h2><i class="ti ti-flask" aria-hidden="true"></i> Narzędzia testowe</h2>
       <p>Tylko do sprawdzania działania przed akcją. Operacje działają na prawdziwej bazie danych, więc szczególnie ostrożnie z czyszczeniem danych.</p>
 
       <div class="test-block">

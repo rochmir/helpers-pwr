@@ -45,21 +45,21 @@ async function loadBooths() {
       const genotypeCell = h('div', { class: 'genotype genotype-mini', 'aria-label': 'Genotyp stoiska' });
       renderGenotype(genotypeCell, b.current_genotype);
       const more = h('details', { class: 'row-menu' }, h('summary', { class: 'btn btn-small' }, icon('ti-dots'), 'Więcej'),
-        h('div', { class: 'row-menu-list' }, act('reset-stats', 'ti-eraser', 'Wyzeruj liczniki', 'Zeruje próby i trafienia 10/10 tego stanowiska'),
+        h('div', { class: 'row-menu-list' }, act('playlink', 'ti-link', 'Link do symulatora', 'Link do symulatora (ważny ok. 1-2 min)'),
+          b.is_lecture ? act('gamelink', 'ti-dice-5', 'Stały link do gry') : act('screen', 'ti-device-desktop', 'Link ekranu', 'Stały link ekranu stoiska bez logowania'),
+          act('reset-stats', 'ti-eraser', 'Wyzeruj liczniki', 'Zeruje próby i trafienia 10/10 tego stanowiska'),
           act('reset', 'ti-refresh', 'Resetuj genotyp'),
           ...(b.is_lecture || adminRole !== 'admin' ? [] : [act('delete', 'ti-trash', 'Usuń stoisko', 'Usuń stoisko', 'btn-danger')])));
       body.append(h('tr', {},
-        h('td', { class: 'mono', 'data-label': 'ID' }, b.id),
-        h('td', { class: 'booth-name-cell', 'data-label': 'Nazwa' }, b.name, b.is_lecture ? h('small', { class: 'booth-note' }, 'bez wolontariusza, poza wykazami') : null),
-        h('td', { 'data-label': 'Budynek, termin, godziny' }, [b.building, formatDateRange(b.date_from, b.date_to), b.hours ? 'godz. ' + b.hours : ''].filter(Boolean).join(', ')),
+        h('td', { class: 'booth-name-cell', 'data-label': 'Nazwa' }, b.name, h('small', { class: 'booth-note mono' }, b.id),
+          b.is_lecture ? h('small', { class: 'booth-note' }, 'bez wolontariusza, poza wykazami') : null),
+        h('td', { 'data-label': 'Miejsce i termin' }, [b.building, formatDateRange(b.date_from, b.date_to), b.hours ? 'godz. ' + b.hours : ''].filter(Boolean).join(', ')),
         h('td', { class: 'num', 'data-label': 'Zgłoszenia' }, b.registered),
         h('td', { class: 'num', 'data-label': '10/10' }, b.matches_count), h('td', { class: 'num', 'data-label': 'Próby' }, b.rolls_count),
         h('td', { 'data-label': 'Genotyp' }, genotypeCell),
         h('td', { class: 'actions', 'data-label': 'Akcje' },
           h('a', { class: 'btn btn-small', href: '/stoisko/' + encodeURIComponent(b.id), target: '_blank', rel: 'noopener', title: 'Otwórz ekran stoiska' }, icon('ti-device-tv'), 'Ekran'),
-          act('playlink', 'ti-link', 'Symulator', 'Link do symulatora (ważny ok. 1-2 min)'),
-          b.is_lecture ? act('screen', 'ti-presentation', 'Link prezentacyjny', 'Ekran z kodem QR', 'btn-primary btn-present') : act('screen', 'ti-device-desktop', 'Link ekranu'),
-          b.is_lecture ? act('gamelink', 'ti-dice-5', 'Stały link do gry') : null,
+          b.is_lecture ? act('screen', 'ti-presentation', 'Link prezentacyjny', 'Ekran z kodem QR', 'btn-primary btn-present') : null,
           act('edit', 'ti-pencil', 'Edytuj', 'Nazwa, budynek, termin i godziny'), more)));
     }
     fillBoothSelects();
@@ -73,6 +73,7 @@ async function loadBooths() {
 $('#booths-body').addEventListener('click', async (ev) => {
   const btn = ev.target.closest('button[data-action]');
   if (!btn) return;
+  btn.closest('details.row-menu')?.removeAttribute('open');
   const id = btn.dataset.id;
   if (btn.dataset.action === 'screen') { await toggleScreenRow(btn); return; }
   if (btn.dataset.action === 'gamelink') { await toggleGameRow(btn); return; }
@@ -106,7 +107,7 @@ $('#booths-body').addEventListener('click', async (ev) => {
 
 /** Rozwija pod wierszem stoiska dodatkowy wiersz rodzaju kind (zwija, gdy jest już otwarty; inny rodzaj zastępuje).
  *  Zwraca kontener albo null, gdy wiersz został zwinięty. */
-function toggleRowBox(btn, kind, span = 8) {
+function toggleRowBox(btn, kind, span = 7) {
   const row = btn.closest('tr');
   const next = row.nextElementSibling;
   if (next && next.classList.contains('screen-row')) {

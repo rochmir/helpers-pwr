@@ -1,194 +1,149 @@
-# helpersi-pwr
+# helpers-pwr: panel akcji rejestracji dawców szpiku
 
-Aplikacja na akcję rejestracji dawców szpiku (DKMS) na Politechnice Wrocławskiej: symulator HLA „HLA Match Maker – Sprawdź Parametry”
-i towarzyszący konkurs, jednorazowe kody QR (ważne do zeskanowania) pokazywane przez wolontariuszy do zgłoszenia wydziału w statystykach akcji, statystyki ze Wskaźnikiem Zaangażowania oraz wspólny panel personelu.
-Reguły wynikają z dwóch regulaminów (do wglądu na `/dokumenty`). Adres docelowy: https://helpers-pwr.rupary.pl.
+Panel dla liderów i wolontariuszy, który pomaga prowadzić studencką akcję rejestracji potencjalnych dawców szpiku.
+Wolontariusz ma na telefonie wszystko, czego potrzebuje przy stoisku, a liderzy akcji (administratorzy i koordynatorzy) widzą
+na bieżąco, ile osób się zarejestrowało, na którym stoisku i z którego wydziału. Częścią panelu jest moduł atrakcji:
+symulator zgodności tkankowej „HLA Match Maker”, który przyciąga ludzi do stoiska i tłumaczy, o co chodzi w doborze dawcy.
+
+Aplikacja powstała na akcję na Politechnice Wrocławskiej, ale nie jest z nią związana na sztywno: wydziały, stoiska,
+terminy, regulaminy i partnerów ustawia się w panelu, bez zmian w kodzie.
+
+Adres produkcyjny: https://helpers-pwr.rupary.pl
+
+Zrzuty ekranu w tym pliku pochodzą z danych testowych.
+
+![Panel lidera, sekcja Statystyki: zgłoszenia na żywo z podziałem na stoiska, dni i wydziały](docs/img/panel-admina.png)
+
+## Problem, który rozwiązuje
+
+**Wcześniej:**
+- przy stoiskach prowadzono papierowe listy, a wyniki dnia liczono ręcznie,
+- liderzy znali wyniki dopiero po zebraniu i podliczeniu kartek,
+- nie było żadnych statystyk z podziałem na wydziały, więc nie dało się sprawdzić, gdzie akcja dociera, a gdzie trzeba wzmocnić promocję.
+
+**Teraz:**
+- każda rejestracja trafia do systemu w chwili, gdy się wydarzy, przez jednorazowy kod QR,
+- statystyki per wydział i per stoisko są dostępne od razu, także publicznie,
+- wolontariusz zamyka dzień w dwóch krokach, a lider zatwierdza wynik w panelu,
+- dane do raportu i grafiki do mediów społecznościowych są gotowe bez przepisywania.
+
+## Jak wygląda dzień akcji
+
+1. **Przed akcją.** Na wykładach prowadzący wyświetla na projektorze stanowisko „Prezentacja”: kod QR prowadzi do symulatora HLA,
+   więc studenci poznają temat, zanim zobaczą stoisko.
+2. **Start dnia.** Wolontariusz loguje się na telefonie (adres e-mail i hasło), wybiera stoisko i otwiera ekran stoiska na laptopie,
+   monitorze albo tablecie. Ekran pokazuje kod QR do gry, który zmienia się co minutę, i nie wygasza się w trakcie dnia.
+   Infopack (najważniejsze informacje i odpowiedzi na typowe pytania) jest pod ręką w tym samym panelu.
+3. **Rozmowa przy stoisku.** Osoba skanuje kod z ekranu i gra w symulator. To naturalny początek rozmowy o rejestracji.
+4. **Po rejestracji.** Wolontariusz wybiera kategorię: nowy dawca, zarejestrowany dawca, faktyczny dawca albo post / story,
+   i pokazuje na telefonie jednorazowy kod QR. Osoba skanuje go, wybiera wydział i status (rok studiów, szkoła doktorska, pracownik)
+   i dostaje dodatkowe próby w symulatorze. Kod działa tylko raz; telefon wolontariusza od razu pokazuje, że został wykorzystany.
+5. **W trakcie dnia.** Liderzy śledzą statystyki na żywo, poprawiają pojedyncze zgłoszenia i weryfikują Tokeny Losu zwycięzców konkursu.
+6. **Koniec dnia.** Wolontariusz klika „Zakończ dzień”, wpisuje, ile pakietów rejestracyjnych zebrał, i potwierdza.
+   Lider porównuje tę liczbę z danymi z kodów QR i zatwierdza. Jeśli część osób nie zeskanowała kodu, brakujące rejestracje
+   trafiają do statystyk jako wydział „Inne”, więc suma zgadza się z faktyczną liczbą pakietów.
+7. **Podsumowanie.** Lider generuje grafikę z wynikami dnia lub całej akcji i eksportuje dane do CSV.
+
+![Widok wolontariusza na telefonie: wybór kategorii zgłoszenia i przycisk pokazania kodu QR](docs/img/widok-stoiska.png)
+
+## Role: kto co robi
+
+| Co można zrobić | Wolontariusz | Koordynator | Administrator |
+|---|---|---|---|
+| Praca przy stoisku: ekran z kodem QR do gry, kody QR do zgłoszeń, infopack | swoje stoisko | każde stoisko | każde stoisko |
+| Zakończenie dnia | wpisuje liczbę pakietów | zatwierdza, poprawia, cofa | zatwierdza, poprawia, cofa |
+| Statystyki z filtrem stoisk i okresu, eksport CSV, grafika podsumowania | nie | tak | tak |
+| Lista zgłoszeń: dodawanie, edycja, usuwanie | nie | tak | tak |
+| Stoiska: dodawanie, edycja, godziny, link ekranu | nie | tak | tak |
+| Stoiska: usuwanie | nie | nie | tak |
+| Konta | nie | tylko konta wolontariuszy | wszystkie konta i rangi, lista e-maili z Excela |
+| Wydziały, infopack (edycja), partnerzy, regulaminy, ustawienia | nie | nie | tak |
+| Konkurs HLA: trafienia 10/10, weryfikacja Tokenu Losu | nie | nie | tak |
+
+**Wolontariusz** pracuje przy jednym stoisku: pokazuje kody QR, odpowiada na pytania z pomocą infopacku i zamyka dzień.
+
+**Koordynator** to członek zespołu organizacyjnego, który prowadzi przebieg akcji: pilnuje statystyk, poprawia zgłoszenia,
+zatwierdza zakończenia dni, zarządza stoiskami i kontami wolontariuszy. Nie ma dostępu do konfiguracji strony
+(dokumenty prawne, partnerzy, ustawienia, wydziały, konkurs, narzędzia testowe), nie usuwa stoisk i nie zmienia rang.
+
+**Administrator** ma pełny dostęp. Zakłada konta, wklejając listę adresów e-mail prosto z Excela; każdy wolontariusz
+przy pierwszym logowaniu musi zmienić hasło startowe.
+
+## Panel lidera
+
+Wszyscy logują się w jednym miejscu (`/login`), a panel pokazuje tylko to, do czego dana osoba ma dostęp. Menu ma cztery grupy:
+
+- **Na żywo:** Widok stoiska, Statystyki (z eksportem CSV i grafiką), Zgłoszenia do statystyk, Zakończenie dnia
+- **Konkurs HLA:** Trafienia 10/10, Weryfikacja Tokenu Losu, Podgląd grafik
+- **Przygotowanie:** Stoiska, Konta i rangi, Wydziały (liczby studentów i słownik), Infopack, Partnerzy, Regulaminy i dokumenty, Ustawienia
+- **Testy:** Narzędzia testowe (tylko w środowisku testowym, `TEST_TOOLS=1`)
+
+Koordynator widzi: Widok stoiska, Statystyki, Zgłoszenia do statystyk, Zakończenie dnia, Stoiska oraz Konta i rangi.
+
+Kluczowa miara akcji to **Wskaźnik Zaangażowania (WZ)**: liczba dawców na 1000 studentów wydziału. Dzięki niemu można porównać
+wydziały różnej wielkości. Publiczna strona `/statystyki` pokazuje wydziały uszeregowane według WZ i WZ całej akcji.
+
+![Publiczna strona statystyk: wydziały uszeregowane według Wskaźnika Zaangażowania](docs/img/statystyki.png)
+
+![Panel lidera, sekcja Zakończenie dnia: liczby zgłoszone przez wolontariuszy obok danych z systemu, do zatwierdzenia](docs/img/zakonczenie-dnia.png)
+
+## Moduł atrakcji: symulator HLA
+
+Stoiska często mają „koło fortuny”, które przyciąga ludzi, ale nic nie mówi o temacie akcji. Tu jego miejsce zajmuje
+**HLA Match Maker**: symulator, w którym gracz losuje parametry zgodności tkankowej i próbuje trafić w genotyp pacjenta (wynik od 0 do 10).
+
+- **Jako przynęta:** to pierwszy kontakt ze stoiskiem i prosta lekcja tego, czym jest dobór dawcy i dlaczego zgodność 10/10 jest tak rzadka.
+- **Jako nagroda:** rejestracja albo post w mediach społecznościowych dają dodatkowe próby, a wynik 10/10 daje Token Losu
+  w konkursie. Komisja sprawdza token w panelu i oznacza go jako wykorzystany.
+
+Symulator jest osobnym modułem. Inna uczelnia może go zostawić albo podmienić na własną atrakcję; kody QR zgłoszeń,
+statystyki i zakończenie dnia działają niezależnie od niego.
+
+![Symulator HLA na telefonie: ekran startowy z listą stanowisk, gra startuje po zeskanowaniu kodu QR przy stoisku](docs/img/symulator.png)
 
 ## Prywatność
 
-**Zapisujemy:**
-- stoiska (id, nazwa, budynek, terminy, aktualny genotyp, liczniki), konta personelu: **adresy e-mail wolontariuszy** (z listy wklejonej przez admina) i loginy administratorów, hash hasła, ranga, data ostatniego logowania; infopack (tekst i zdjęcia w `DATA_DIR/infopack`),
-- sesje symulatora (losowy identyfikator, liczba prób na dzień, flaga „wygrał”, czas zgody, token i wzór własnego trafienia do odtworzenia certyfikatu),
-- trafienia 10/10 (Token Losu `HG-XXXX-XXXX`): token, znacznik czasu, wzór, stoisko, numer porządkowy i czas oznaczenia jako wykorzystany. Bez powiązania z sesją (`wins.session_id` jest NULL),
-- sesje symulatora (losowy identyfikator w ciasteczku `hp_game`, liczba prób na dzień i stanowisko w `booth_plays`, flaga „wygrał”, czas zgody, dodatkowe próby,
-  flaga „wysłał zgłoszenie” `cup_voted`, tymczasowy claim kodu QR na 10 minut, data odebrania bonusu „post”, token i wzór własnego trafienia do odtworzenia certyfikatu),
-- zgłoszenia do statystyk (`donors_stats`, dane czysto statystyczne): wydział, kategoria (nowy / zarejestrowany / faktyczny), status (rok studiów 1–5, szkoła doktorska, pracownik), stoisko i znacznik czasu. **Bez powiązania z sesją**, bez urządzenia, bez danych osobowych,
-- jednorazowe kody QR zgłoszeń zapisujemy w `cup_qr_codes` (losowy identyfikator, stoisko, kategoria, konto wolontariusza, czasy wygenerowania, zeskanowania i zgłoszenia), bez powiązania z sesją studenta,
-- historyczne tabele `registration_codes` i `promo_codes` (z wersji sprzed v3) zostają w starszych bazach, ale nic w nie nie piszemy; czyści je tylko „wipe” w narzędziach testowych,
-- dokumenty prawne (treść, wersje), partnerów (nazwa i plik logo w `DATA_DIR/partners`).
+Aplikacja zbiera tylko dane statystyczne, nie dane osobowe dawców.
 
-**Nie zapisujemy:**
-- adresów IP (uvicorn z `--no-access-log`),
-- imienia, nazwiska ani ksywki (certyfikaty rysuje przeglądarka), numeru ani daty legitymacji (wolontariusz ją tylko ogląda),
-- odcisku urządzenia (fingerprintingu): limit prób opiera się wyłącznie na losowym identyfikatorze sesji w ciasteczku.
+- Zgłoszenie do statystyk to wydział, kategoria, status, stoisko i czas. Nie ma w nim imienia, nazwiska, adresu e-mail ani numeru telefonu.
+- Zgłoszenia nie są powiązane z sesją gracza ani z urządzeniem.
+- Serwer nie zapisuje adresów IP i nie stosuje odcisku urządzenia (fingerprintingu). Limit prób w symulatorze opiera się
+  wyłącznie na losowym identyfikatorze w ciasteczku.
+- Certyfikaty z imieniem lub ksywką rysuje przeglądarka na telefonie gracza; te dane nie trafiają na serwer.
+- Wolontariusz tylko ogląda legitymację, niczego z niej nie zapisuje.
 
-## Dokumenty prawne
+Pełna lista tego, co jest i czego nie jest zapisywane, jest w [dokumentacji technicznej](docs/TECHNICZNE.md#prywatność).
 
-Treści regulaminów i polityki prywatności są w bazie (`legal_documents`) i edytuje się je w panelu `/login`, sekcja „Regulaminy i dokumenty”, bez deployu.
-Markdown jest renderowany na serwerze bez surowego HTML. Pliki w `app/legal/*.md` służą do seedu brakujących dokumentów bazowych oraz do jednorazowego podniesienia
-dokumentów w istniejącej bazie do treści v5 (`settings.legal_seed_version`; stara treść trafia do historii wersji jako „system”, wersja +1, więc symulator poprosi o ponowną zgodę;
-późniejsze edycje z panelu nie są nadpisywane).
-Zmiana tytułu lub treści zwiększa wersję i ustawia datę ostatniej zmiany (tylko serwer), stan sprzed zmiany trafia do historii wersji.
-Publicznie: `/dokumenty`, `/dokumenty/{slug}`. Miejsce `{{CONTACT}}` w treści zastępuje `LEGAL_CONTACT` (puste = „[do uzupełnienia]”). `LEGAL_OWNER` już nie istnieje.
-Zmiana regulaminu konkursu lub polityki prywatności wymusza ponowną zgodę w symulatorze.
+## Jak usprawnia akcję
 
-## Role
+- Liczby są znane w trakcie dnia, a nie po zebraniu kartek.
+- Pierwszy raz widać zaangażowanie poszczególnych wydziałów, w liczbach bezwzględnych i jako WZ.
+- Promocję można kierować tam, gdzie zaangażowanie jest najniższe, a stoiska i godziny dopasować do danych z poprzednich dni.
+- Wolontariusz nie prowadzi list ani nie liczy ręcznie: pokazuje kod QR i na koniec wpisuje jedną liczbę.
+- Zakończenie dnia uzgadnia dane z systemu z faktyczną liczbą pakietów, więc raport dla fundacji jest spójny.
+- Nowy wolontariusz dostaje konto w kilka sekund, a infopack ma zawsze w telefonie.
+- Raport i posty w mediach społecznościowych powstają z gotowych danych: eksport CSV i grafiki podsumowania.
+- Symulator daje ludziom powód, by podejść do stoiska, i od razu uczy, czym jest zgodność HLA.
+- Brak danych osobowych dawców upraszcza kwestie RODO.
 
-Jeden panel `/login` dla wszystkich (`/admin` i `/wolontariusz` przekierowują na `/login`); funkcje zależą od rangi konta.
-Ranga jest czytana z bazy przy każdym żądaniu, więc degradacja i reset hasła działają od razu.
+## Wdrożenie w skrócie
 
-| Możliwość | Wolontariusz | Admin |
-|---|---|---|
-| Wybór stoiska po zalogowaniu (z potwierdzeniem) | tak | tak |
-| Infopack (zwinięty nad panelem) | czyta | czyta i edytuje |
-| Lista zgłoszeń do statystyk, ręczne dodawanie (stoisko, rodzaj; wydział „Inne”), edycja (wydział, rodzaj, status) i usuwanie | nie | tak |
-| Kod QR do zgłoszenia (4 kategorie: nowy, zarejestrowany, faktyczny, post) | tylko wybrane stoisko | każde stoisko |
-| Ekran stoiska `/stoisko/{id}` (wymaga zalogowania; bez sesji przekierowanie na `/login?next=...`) | tak | tak |
-| Stały link publicznego ekranu `/ekran/{token}` (bez logowania; tworzy i rotuje admin w panelu) | nie | tak |
-| Liczniki zgłoszeń | tylko wybrane stoisko | wszystkie stoiska |
-| Stoiska, konta i rangi, słownik wydziałów, liczby studentów, partnerzy (kolejność strzałkami), ustawienia i terminy | nie | tak |
-| Trafienia 10/10, weryfikacja Tokenu Losu, dokumenty prawne, podsumowania, eksport CSV, grafiki | nie | tak |
-| Statystyki ze Wskaźnikiem Zaangażowania (`/statystyki`; `/puchar` przekierowuje tutaj) | publiczne | publiczne |
+Aplikacja działa w jednym kontenerze Docker (FastAPI i SQLite, dane w katalogu `./data`).
 
-Wolontariusze logują się adresem e-mail. Admin w sekcji „Konta i rangi” ustawia hasło startowe i wkleja **całą** listę adresów z Excela
-(jeden w wierszu): nowe dostają konto, brakujące są usuwane (po potwierdzeniu). Pierwsze logowanie wymusza zmianę hasła; admin może przywrócić startowe.
-Starsze konta z pseudonimem działają, dopóki admin ich nie usunie. Panel zakłada ręcznie tylko konta administratorów.
-Admina nie obowiązują daty stanowisk ani termin zgłoszeń `CUP_DEADLINE` (także dla studenta skanującego jego kod).
+1. Pobierz `docker-compose.yml` i `.env.example`, skopiuj `.env.example` do `.env`.
+2. W `.env` ustaw `ADMIN_SECRET` (długie, losowe hasło awaryjnego konta `admin`) i `LEGAL_CONTACT`.
+3. `docker compose pull && docker compose up -d`
+4. Zaloguj się na `/login`, uzupełnij wydziały i liczby studentów, dodaj stoiska i konta, sprawdź regulaminy i ustawienia.
 
-**Przed wdrożeniem:** uzupełnij politykę prywatności w panelu o adresy e-mail wolontariuszy (zmiana wymusi ponowną zgodę graczy).
+Test lokalny (wymaga tylko Dockera): `./lokalnie.sh`, na Windows `.\lokalnie.ps1`. Strona działa wtedy pod `http://localhost:8000`.
 
-Awaryjne konto: login `admin` + hasło `ADMIN_SECRET` (bez wiersza w bazie, login zastrzeżony;
-zmiana `ADMIN_SECRET` wylogowuje). Reset hasła lub usunięcie konta wylogowuje użytkownika. Po 10 błędnych logowaniach w 10 minut
-logowanie na dany login jest blokowane na 5 minut (licznik per login, nie per IP, eduroam).
+Szczegóły (konfiguracja, terminy, budowanie obrazu, aktualizacja, testy) są w [docs/TECHNICZNE.md](docs/TECHNICZNE.md).
 
-## Limit prób
+## Autor
 
-5 prób na dobę na sesję (ciasteczko `hp_game`) na każdym stoisku (regulamin konkursu §4.2), tabela `booth_plays(session_id, booth_id, date)`; po zmianie doby (Europe/Warsaw) pula wraca.
-Dodatkowe próby zużywane są najpierw, przed pulą 5 prób stoiska (pula schodzi dopiero, gdy nie ma dodatkowych prób); nie wygasają o północy: zgłoszenie nowy / zarejestrowany +10, faktyczny +20, „post” +5 (raz dziennie na sesję, także po końcu zbierania zgłoszeń).
-Sesja jest tylko w ciasteczku (nagłówek `X-Game-Token` i kopia w `localStorage` zostały usunięte); stare ciasteczka nadal działają. Nie ma już `device_tolerance`.
+Roch Rupar (GitHub: [rochmir](https://github.com/rochmir)).
 
-## Stanowisko „Prezentacja” (dawniej „Zajęcia”)
+Organizatorem akcji jest Samorząd Studencki Politechniki Wrocławskiej wraz z zespołem Helpers' Generation.
+Aplikację hostuje KN Solvro (ze względu na wymogi uczelni); koło zapewnia hosting i nie jest współautorem.
 
-Stoisko `zajecia` (identyfikator bez zmian; `booths.is_lecture=1`, tworzone przy starcie) służy do promocji na wykładach, także przed akcją. Nie ma wolontariusza (kod QR zgłoszenia: 409,
-usunięcie: 409), nie ma go w publicznych wykazach, a gra działa na nim bez ograniczenia datami. Prowadzący otwiera na ekranie sali stały link
-`/ekran/{token}` (QR co minutę, token QR ok. 2-3 min, przepustka 30 min; bez logowania). Link tworzy admin w panelu (sekcja „Stoiska”,
-`POST /api/admin/booths/{id}/screen`); na zwykłych stoiskach ponowne wygenerowanie unieważnia poprzedni. Linki Prezentacji mają adres `/prezentacja/{kod}`; stare `/zajecia/{kod}` i `/ekran/{kod}` nadal działają.
-
-**Stały link do gry** (`/graj?stoisko=zajecia&k=…`, przycisk w wierszu Prezentacji, z pobraniem QR w SVG) prowadzi prosto do symulatora, bez kodu zmienianego co minutę.
-Wygenerowanie nowego unieważnia poprzedni. Limit 5 prób na dobę zostaje.
-
-## Konkurs i Token Losu
-
-Wynik 10/10 daje Token Losu na certyfikacie. Zgłoszenia (hasło + certyfikat) idą komentarzem na Facebooku Samorządu (`facebook_url`, domyślnie profil @samorzadpwr).
-Komisja w panelu (sekcja „Weryfikacja Tokenu Losu”) sprawdza token (istnieje, wzór i data, nie był użyty) i oznacza go jako wykorzystany (`POST /api/admin/tokens/{token}/submit`, drugi raz 409; `unsubmit` cofa pomyłkę).
-Po `CONTEST_DEADLINE` ekran 10/10 pokazuje, że zgłoszenia są zamknięte.
-
-## Statystyki akcji i Wskaźnik Zaangażowania
-
-Puchar Dawcy PWr (konkurs wydziałów) został odwołany. Zostały statystyki: zbierane dane są czysto statystyczne, a adresy API `/api/cup/*` zostały bez zmian.
-
-Wolontariusz po weryfikacji wybiera w panelu `/login` kategorię (nowy dawca, zarejestrowany dawca, faktyczny dawca lub „post / story”), klika „Pokaż kod QR” i pokazuje go osobie na jej telefonie.
-Kod (`/potwierdz?t=<id>`) jest **jednorazowy**, nie wygasa z czasem i nie odświeża się: działa do pierwszego zeskanowania. Panel odpytuje `GET /api/volunteer/cup-qr/{id}` i po zeskanowaniu przyciemnia kod (stany: active, scanned, voted, granted, revoked); kolejny kod wymaga ponownego wyboru kategorii. Drugi skan: 410 „Kod został już wykorzystany”. Wystawianie kodów jest zablokowane (409), gdy dziś stanowisko jest poza swoimi datami.
-Skan = `POST /api/cup/claim` (kod zużywany dopiero po sprawdzeniu sesji; sesja dostaje claim na 10 minut), potem `POST /api/cup/vote` z wydziałem i statusem (rok 1–5, szkoła doktorska, pracownik). Jedno zgłoszenie na sesję (drugie: 409). Kategoria „post” daje od razu +5 prób (raz dziennie), bez zgłoszenia.
-Publiczny ekran `/stoisko/{id}` (kod QR do gry) wymaga zalogowania personelu.
-`/statystyki` (`GET /api/stats/live`): wydziały malejąco wg Wskaźnika Zaangażowania `WZ = LD / LS * 100` (API: procent, 3 miejsca po przecinku, połówki w górę; strona i grafika pokazują tę samą wartość jako „na 1000 studentów”, x10), przy równym WZ wg LD; pod liczbami wydziału jest jego WZ (LD = suma trzech kategorii, LS = liczba studentów wpisana przez admina, `GET/PUT /api/admin/students`). Bez progu i bez miejsc. Wydziały bez LS oraz „Inne” nie mają WZ i są na końcu.
-WZ całej akcji (`overall`) = suma LD wydziałów z LS / suma ich LS. Grafika social (`GET /api/admin/summary`): 3 wydziały z najwyższym WZ i WZ całej akcji (dla dnia: LD z tej doby / LS oraz WZ łączny).
-Po końcu zbierania zgłoszeń (`CUP_DEADLINE`) skan kodu, zgłoszenie i kod QR w panelu zwracają 410 (kategoria „post” działa dalej).
-
-Stoiska w panelu: edycja w formularzu pod wierszem (nazwa, budynek, daty, własne godziny `booths.hours`; puste = wspólne godziny), zerowanie liczników symulatora (próby i trafienia 10/10) jednego stanowiska (`POST /api/admin/booths/{id}/reset-stats`) albo wszystkich (`POST /api/admin/booths/reset-stats`). Zgłoszenia, tokeny trafień i limity prób graczy zostają.
-
-Terminy (czas Europe/Warsaw): `CUP_DEADLINE` (domyślnie 2026-12-11T16:30) i `CONTEST_DEADLINE` (domyślnie 2026-12-13T23:59) można ustawić w `.env`,
-a **w panelu admina** (sekcja „Ustawienia”) wpisać nową datę i godzinę dla obu terminów: „Koniec zbierania zgłoszeń do statystyk” i „Koniec przyjmowania zgłoszeń do konkursu HLA”.
-Wartość z panelu (`settings.cup_deadline`, `settings.contest_deadline`) ma pierwszeństwo przed `.env`; puste pole przywraca domyślną. Zmiana działa od razu (bez restartu), także w komunikatach i w `/api/config`.
-Daty wpisane na stałe w treści regulaminów nie zmieniają się automatycznie.
-
-## Jak powstaje obraz
-
-Push do gałęzi `main` ze zmianami w `app/`, `Dockerfile`, `requirements.txt`, `.dockerignore` lub w workflow uruchamia
-`.github/workflows/helpers-pwr.yml`. Najpierw przechodzą testy (`pytest -q`), potem budowany jest obraz
-(`linux/amd64` i `linux/arm64`) i wysyłany do GHCR jako `ghcr.io/rochmir/helpers-pwr` z tagami `latest` i `sha-<skrót>`.
-Workflow można też odpalić ręcznie (`workflow_dispatch`).
-
-## Jednorazowa konfiguracja GHCR
-
-Wybierz jedno:
-
-- **Pakiet publiczny:** GitHub, Packages, `helpers-pwr`, Package settings, Change visibility, Public. Serwer pobiera obraz bez logowania.
-- **Pakiet prywatny:** na serwerze `docker login ghcr.io -u rochmir` i jako hasło token PAT z uprawnieniem `read:packages`.
-
-## Pierwsze wdrożenie
-
-Repozytorium na serwerze nie jest potrzebne, wystarczą `docker-compose.yml` i `.env`.
-
-1. Katalog i pliki (dla prywatnego repozytorium `curl` nie zadziała: skopiuj pliki ręcznie, np. `scp`):
-   ```bash
-   mkdir -p ~/helpers-pwr && cd ~/helpers-pwr
-   curl -fsSLO https://raw.githubusercontent.com/rochmir/helpers-pwr/main/docker-compose.yml
-   curl -fsSLO https://raw.githubusercontent.com/rochmir/helpers-pwr/main/.env.example
-   cp .env.example .env
-   mkdir -p data && sudo chown 10001 data
-   ```
-2. W `.env` uzupełnij `ADMIN_SECRET` (długi, losowy) i `LEGAL_CONTACT` (kontakt w dokumentach prawnych).
-   Opcjonalnie `BOOTSTRAP_BOOTHS=c13:Budynek C-13,w4:Budynek W-4` (`id:Nazwa`; stary format `id:Nazwa:PIN` też działa,
-   PIN jest ignorowany) utworzy przy starcie brakujące stoiska; potem usuń tę linię.
-3. `docker compose pull && docker compose up -d` — aplikacja nasłuchuje na `127.0.0.1:8010`, dane w `./data`.
-4. Cloudflare, tunel:
-   Zero Trust → Networks → Tunnels → istniejący tunel → Public Hostname → dodaj `helpers-pwr.rupary.pl`
-   → usługa `http://localhost:8010`.
-5. Wejdź na `/login` (login `admin`, hasło `ADMIN_SECRET`), **zweryfikuj słownik wydziałów** (seed w `app/seed_dictionary.json` jest tylko
-   punktem wyjścia), dodaj stoiska i konta wolontariuszy, wpisz liczby studentów (do Wskaźnika Zaangażowania) i sprawdź link do Facebooka w ustawieniach.
-
-## Aktualizacja
-
-```bash
-docker compose pull && docker compose up -d
-```
-
-Cofnięcie wersji: w `docker-compose.yml` zmień tag `latest` na wybrany `sha-xxxxxxx` (lista tagów w GitHub, Packages, `helpers-pwr`)
-i uruchom `docker compose up -d`.
-
-## Migracja z obecnego wdrożenia
-
-Dziś serwer ma sklonowane repozytorium z `./data` i `.env`. W tym samym katalogu:
-
-1. Podmień `docker-compose.yml` na nowy (z repozytorium, `curl` jak wyżej albo `scp`).
-2. `docker compose pull && docker compose up -d`. Dane zostają w `./data`, `.env` bez zmian.
-3. Potem resztę plików repozytorium możesz usunąć, zostawiając `data/`, `.env` i `docker-compose.yml`.
-4. Stary, zbudowany lokalnie obraz: `docker image rm helpersi-pwr`.
-
-## Test lokalny w Dockerze
-
-Wymagany jest tylko Docker. W katalogu repozytorium:
-
-```bash
-./lokalnie.sh          # Windows: .\lokalnie.ps1
-```
-
-To samo co `docker compose -f docker-compose.local.yml up --build`. Strona: `http://localhost:8000` (inny port: zmienna `HELPERS_PORT`).
-Panel `/login`: login `admin`, hasło `dev`. Ciasteczka bez HTTPS.
-Test na telefonie w tej samej sieci Wi-Fi: uruchom z `PUBLIC_URL=http://<adres IP komputera>:8000` (np. `$env:PUBLIC_URL='http://192.168.0.10:8000'; .\lokalnie.ps1`),
-bo kody QR kierują na `PUBLIC_URL`. Certyfikaty i kody QR warto sprawdzić na prawdziwym iPhonie i Androidzie. Katalog `app/` jest podpięty tylko do odczytu
-z live reloadem: zmiany w HTML, CSS, JS i Pythonie widać po odświeżeniu, bez przebudowy obrazu (statyki bez cache'u,
-`DEV_NO_CACHE=1`). Zmiany w `requirements.txt` lub `Dockerfile` wymagają ponownego `up --build`. Dane trafiają do folderu
-`data-lokalne/` obok projektu (ignorowany przez git); żeby zacząć od zera, zatrzymaj kontener i usuń ten folder.
-
-## Testy bez Dockera
-
-Linux/macOS:
-
-```bash
-python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-.venv/bin/pytest -q
-```
-
-Windows:
-
-```powershell
-python -m venv .venv; .venv\Scripts\pip install -r requirements-dev.txt
-.venv\Scripts\python -m pytest -q
-```
-
-Uruchomienie bez Dockera: `ADMIN_SECRET=dev COOKIE_SECURE=0 DATA_DIR=./data .venv/bin/uvicorn app.main:app --reload --port 8000`
-
-Narzędzia testowe admina (`/api/admin/test/*`) działają tylko z `TEST_TOOLS=1` (w testach i w `docker-compose.local.yml` ustawione; na produkcji wyłączone).
-(Windows: ustaw te zmienne w `$env:`).
+To strona studenckiej akcji, a nie oficjalna strona Fundacji DKMS.

@@ -30,26 +30,38 @@ function wireAdminNav(role) {
   for (const sec of all) if (!sections.includes(sec)) sec.hidden = true;
   const panel = $('#panel');
   const side = $('#admin-side');
-  const ICONS = { stats: 'ti-chart-bar', closures: 'ti-flag-check', votes: 'ti-list-check', infopack: 'ti-info-circle', stoisko: 'ti-user-heart', booths: 'ti-building-store', volunteers: 'ti-users', dictionary: 'ti-book', students: 'ti-school', wins: 'ti-trophy', token: 'ti-ticket', legal: 'ti-file-text', partners: 'ti-heart-handshake', settings: 'ti-settings', preview: 'ti-photo', tests: 'ti-flask' };
-  const addItem = (value, label) => {
-    sel.append(h('option', { value }, label));
-    side.append(h('button', { type: 'button', class: 'side-item', 'data-section': value }, h('i', { class: 'ti ' + (ICONS[value] || 'ti-point'), 'aria-hidden': 'true' }), label));
-  };
-  addItem(BOOTH_SECTION, 'Wolontariusz (widok wolontariusza)');
-  for (const sec of sections) {
-    addItem(slug(sec), sec.querySelector('h2').textContent.trim());
+  const ICONS = { stats: 'ti-chart-bar', closures: 'ti-flag-check', votes: 'ti-list-check', infopack: 'ti-info-circle', stoisko: 'ti-qrcode', booths: 'ti-building-store', volunteers: 'ti-users', faculties: 'ti-school', wins: 'ti-trophy', token: 'ti-ticket', legal: 'ti-file-text', partners: 'ti-heart-handshake', settings: 'ti-settings', preview: 'ti-photo', tests: 'ti-flask' };
+  const GROUPS = [['live', 'Na żywo'], ['contest', 'Konkurs HLA'], ['setup', 'Przygotowanie'], ['tests', 'Testy']];
+  const item = (value, label) => h('button', { type: 'button', class: 'side-item', 'data-section': value }, h('i', { class: 'ti ' + (ICONS[value] || 'ti-point'), 'aria-hidden': 'true' }), label);
+  for (const [group, title] of GROUPS) {
+    const inGroup = sections.filter((sec) => sec.dataset.group === group);
+    const items = inGroup.map((sec) => [slug(sec), sec.querySelector('h2').textContent.trim()]);
+    if (group === 'live') items.unshift([BOOTH_SECTION, 'Widok stoiska']); // kody QR jak u wolontariusza
+    if (!items.length) continue; // koordynator nie widzi pustych grup
+    sel.append(h('optgroup', { label: title }, ...items.map(([v, l]) => h('option', { value: v }, l))));
+    side.append(h('p', { class: 'side-group' }, title), ...items.map(([v, l]) => item(v, l)));
   }
+  // stare adresy sekcji (przed połączeniem w „Wydziały”)
+  const ALIASES = { students: 'faculties', dictionary: 'faculties' };
   const known = (v) => v === BOOTH_SECTION || sections.some((sec) => slug(sec) === v);
   const apply = (v, store) => {
-    if (!known(v)) v = BOOTH_SECTION;
+    v = ALIASES[v] || v;
+    if (!known(v)) v = 'stats';
     sel.value = v;
-    for (const b of side.children) b.classList.toggle('active', b.dataset.section === v);
+    for (const b of side.querySelectorAll('.side-item')) {
+      const on = b.dataset.section === v;
+      b.classList.toggle('active', on);
+      if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    }
     panel.classList.toggle('admin-view-booth', v === BOOTH_SECTION);
     panel.classList.toggle('admin-view-section', v !== BOOTH_SECTION);
     for (const sec of sections) sec.hidden = slug(sec) !== v;
     if (store) {
       lsSet(SECTION_KEY, v);
       try { history.replaceState(null, '', '#' + v); } catch (e) { /* bez hasha */ }
+      // przewinięta strona: pokaż początek nowej sekcji zamiast środka
+      const top = $('#panel-layout').getBoundingClientRect().top;
+      if (top < 0) window.scrollBy({ top: top - 16 });
     }
   };
   const fromHash = () => location.hash.replace(/^#/, '').replace(/-section$/, '');
@@ -124,9 +136,9 @@ async function showPanel(me) {
   const staff = me.role !== 'volunteer'; // administrator albo koordynator
   $('#login-title').textContent = { admin: 'Panel administratora', coordinator: 'Panel koordynatora' }[me.role] || 'Panel wolontariusza';
   $('#login-lead').textContent = me.role === 'coordinator'
-    ? 'Statystyki, zakończenie dnia na stoiskach, zgłoszenia, stoiska i konta wolontariuszy oraz widok stoiska z kodami QR.'
+    ? 'Przebieg akcji na żywo: statystyki, zgłoszenia, zakończenie dnia, stoiska i wolontariusze.'
     : me.role === 'admin'
-    ? 'Stoiska, konta, liczby studentów, weryfikacja Tokenu Losu, regulaminy i dokumenty, partnerzy, ustawienia, grafiki i narzędzia testowe, a także kody QR do zgłoszeń w statystykach akcji.'
+    ? 'Przebieg akcji na żywo, konkurs HLA i przygotowanie akcji. Sekcje wybierzesz z menu.'
     : 'Wybierz stoisko, kategorię i pokaż kod QR osobie po weryfikacji na stoisku.';
   await initInfopack(me.role);
   await loadBoothChoices();
