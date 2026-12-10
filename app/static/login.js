@@ -76,6 +76,7 @@ async function showLogin() {
   $('#password-section').hidden = true;
   $('#panel').hidden = true;
   $('#login-section').hidden = false;
+  $('#nav-panel').hidden = true;
   let prefill = new URLSearchParams(location.search).get('login');
   try { prefill = prefill || sessionStorage.getItem('hp_login'); sessionStorage.removeItem('hp_login'); } catch (e) { /* tryb prywatny */ }
   if (prefill && !$('#login').value) {
@@ -131,6 +132,7 @@ async function showPanel(me) {
   $('#password-open').hidden = me.login === 'admin';
   $('#login-section').hidden = true;
   $('#panel').hidden = false;
+  $('#nav-panel').hidden = false;
   $('#who-login').textContent = me.login;
   $('#who-role').textContent = ROLE_PL[me.role] || me.role;
   const staff = me.role !== 'volunteer'; // administrator albo koordynator
