@@ -58,7 +58,7 @@ Zrzuty ekranu w tym pliku pochodzą z danych testowych.
 | Stoiska: usuwanie | nie | nie | tak |
 | Konta | nie | tylko konta wolontariuszy | wszystkie konta i rangi, lista e-maili z Excela |
 | Wydziały, infopack (edycja), partnerzy, regulaminy, ustawienia | nie | nie | tak |
-| Konkurs HLA: trafienia 10/10, weryfikacja Tokenu Losu | nie | nie | tak |
+| Symulator HLA: trafienia 10/10, weryfikacja Tokenu Losu, szanse i próby | nie | nie | tak |
 
 **Wolontariusz** pracuje przy jednym stoisku: pokazuje kody QR, odpowiada na pytania z pomocą infopacku i zamyka dzień.
 
@@ -74,7 +74,7 @@ przy pierwszym logowaniu musi zmienić hasło startowe.
 Wszyscy logują się w jednym miejscu (`/login`), a panel pokazuje tylko to, do czego dana osoba ma dostęp. Menu ma cztery grupy:
 
 - **Na żywo:** Widok stoiska, Statystyki (z eksportem CSV i grafiką), Zgłoszenia do statystyk, Zakończenie dnia
-- **Konkurs HLA:** Trafienia 10/10, Weryfikacja Tokenu Losu, Podgląd grafik
+- **Symulator HLA:** Trafienia 10/10, Weryfikacja Tokenu Losu, Podgląd grafik, Szanse i próby (szansa 10/10, rozkład wyników, limit prób, dodatkowe próby, termin konkursu, link Facebook; z historią zmian)
 - **Przygotowanie:** Stoiska, Konta i rangi, Wydziały (liczby studentów i słownik), Infopack, Partnerzy, Regulaminy i dokumenty, Ustawienia
 - **Testy:** Narzędzia testowe (tylko w środowisku testowym, `TEST_TOOLS=1`)
 
