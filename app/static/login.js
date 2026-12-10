@@ -30,8 +30,8 @@ function wireAdminNav(role) {
   for (const sec of all) if (!sections.includes(sec)) sec.hidden = true;
   const panel = $('#panel');
   const side = $('#admin-side');
-  const ICONS = { stats: 'ti-chart-bar', closures: 'ti-flag-check', votes: 'ti-list-check', infopack: 'ti-info-circle', stoisko: 'ti-qrcode', booths: 'ti-building-store', volunteers: 'ti-users', faculties: 'ti-school', wins: 'ti-trophy', token: 'ti-ticket', legal: 'ti-file-text', partners: 'ti-heart-handshake', settings: 'ti-settings', preview: 'ti-photo', tests: 'ti-flask' };
-  const GROUPS = [['live', 'Na żywo'], ['contest', 'Konkurs HLA'], ['setup', 'Przygotowanie'], ['tests', 'Testy']];
+  const ICONS = { stats: 'ti-chart-bar', closures: 'ti-flag-check', votes: 'ti-list-check', infopack: 'ti-info-circle', stoisko: 'ti-qrcode', booths: 'ti-building-store', volunteers: 'ti-users', faculties: 'ti-school', wins: 'ti-trophy', token: 'ti-ticket', legal: 'ti-file-text', partners: 'ti-heart-handshake', settings: 'ti-settings', odds: 'ti-adjustments', preview: 'ti-photo', tests: 'ti-flask' };
+  const GROUPS = [['live', 'Na żywo'], ['contest', 'Symulator HLA'], ['setup', 'Przygotowanie'], ['tests', 'Testy']];
   const item = (value, label) => h('button', { type: 'button', class: 'side-item', 'data-section': value }, h('i', { class: 'ti ' + (ICONS[value] || 'ti-point'), 'aria-hidden': 'true' }), label);
   for (const [group, title] of GROUPS) {
     const inGroup = sections.filter((sec) => sec.dataset.group === group);

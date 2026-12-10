@@ -110,7 +110,7 @@ def test_roll_limit_then_daily_reset(client, booth, monkeypatch):
 
 def test_forced_win(client, booth, monkeypatch):
     from app.gra import logic as game
-    monkeypatch.setattr(game, "is_win", lambda rng=None: True)
+    monkeypatch.setattr(game, "is_win", lambda *a, **k: True)
     new_session(client, booth)
     old = client.get(f"/api/booth/{booth}/state").json()["genotype"]
     d = client.post("/api/game/roll", json={"booth_id": booth}).json()
@@ -177,7 +177,7 @@ def test_volunteer_throttle(booth, other_clients):
 def test_summary_counts_bonus_rolls(admin, booth, client, monkeypatch):
     """Rzut z puli dodatkowej też zwiększa rolls w podsumowaniu dnia (limit puli liczy booth_plays osobno)."""
     from app.gra import logic as game
-    monkeypatch.setattr(game, "is_win", lambda rng=None: False)
+    monkeypatch.setattr(game, "is_win", lambda *a, **k: False)
     new_session(client, booth)
     for _ in range(config.DAILY_ATTEMPTS):
         assert client.post("/api/game/roll", json={"booth_id": booth}).status_code == 200
@@ -356,7 +356,7 @@ def test_admin_summary_day_vs_all(admin, booth, client, monkeypatch):
 
 def test_admin_summary_game_by_day(admin, booth, client, monkeypatch):
     from app.gra import logic as game
-    monkeypatch.setattr(game, "is_win", lambda rng=None: True)
+    monkeypatch.setattr(game, "is_win", lambda *a, **k: True)
     new_session(client, booth)
     client.post("/api/game/roll", json={"booth_id": booth})
     day = admin.get(f"/api/admin/summary?date={config.today()}").json()["game"]

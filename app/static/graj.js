@@ -1,4 +1,4 @@
-import { api, $, h, boothText, formatWarsawLong, setMessage, storageGet, storageSet, storageRemove, sleep, getConfig } from './common.js';
+import { api, $, h, boothText, formatWarsawLong, setMessage, storageGet, storageSet, storageRemove, sleep, getConfig, proby, fillGame } from './common.js';
 import { shapeEl } from './gra-common.js';
 import { renderPlayerCert, renderResultCert, showDownload, makeGraphic } from './cert.js';
 import { spinReels, buildReels, showReels, prefersReducedMotion, confetti } from './reels.js';
@@ -24,6 +24,10 @@ let winShown = false; // ekran wygranej jest widoczny: okno konca nie otwiera si
 let onLecture = false; // stanowisko Zajecia: najpierw opis akcji, dopiero potem losowanie
 
 let legalUpdatedAt = null; // data ostatniej zmiany regulaminu konkursu / polityki (z /api/config)
+let game = null; // config.game (liczby prób i szansa z /api/config); null = wartości z HTML
+
+/** Liczba prób dziennie z config.game; bez niej 5 jak w HTML. */
+const dailyN = () => (game && Number(game.daily_attempts) > 0 ? Math.round(Number(game.daily_attempts)) : 5);
 
 /** Zgoda jest ważna, gdy zapisano ją po ostatniej zmianie dokumentów (hp_consent trzyma legal_updated_at z chwili zgody). */
 const consentOk = () => {
@@ -155,7 +159,7 @@ function showEnd(best) {
   bestOverall = Math.max(bestOverall, best);
   updateRewards();
   if (onLecture) {
-    setResult('Wykorzystałeś wszystkie próby na Prezentacji.', 'Zapraszamy na nasze stanowiska. Podejdź do jednego z nich, tam masz kolejne 5 prób.', 'end');
+    setResult('Wykorzystałeś wszystkie próby na Prezentacji.', 'Zapraszamy na nasze stanowiska. Podejdź do jednego z nich, tam masz kolejne ' + dailyN() + ' ' + proby(dailyN()) + '.', 'end');
   } else {
     const title = best > 0 ? 'Twój najlepszy wynik dziś: ' + best + '/10' : 'To już koniec prób na tym stanowisku.';
     setResult(title, 'Limit prób na tym stanowisku na dziś wykorzystany. Zagraj na innym stanowisku albo wróć jutro.', 'end');
@@ -599,5 +603,8 @@ $('#result-btn').addEventListener('click', (ev) => {
     await showDownload(canvas, out, 'wynik-hla.png');
   });
 });
+
+// Liczby z konfiguracji gry (te same dane co startFlow; getConfig jest w pamieci). Blad zostawia tekst z HTML.
+getConfig().then((cfg) => { game = (cfg && cfg.game) || null; fillGame(cfg); }).catch(() => { /* zostaje tekst z HTML */ });
 
 init();

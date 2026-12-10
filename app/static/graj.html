@@ -28,7 +28,7 @@
 <section class="hero hero-small">
   <div class="container">
     <h1>Sprawdź, czy jesteś bliźniakiem genetycznym</h1>
-      <p class="lead">Wzór stoiska należy do pacjenta czekającego na Dawcę. Masz 5 prób na dobę na każdym stanowisku. Udział nie zależy od rejestracji w bazie dawców.</p><p class="booth-line" id="game-booth-wrap" hidden><i class="ti ti-map-pin" aria-hidden="true"></i> Stoisko: <strong id="game-booth"></strong></p>
+      <p class="lead">Wzór stoiska należy do pacjenta czekającego na Dawcę. Masz <span data-game="daily">5</span> <span data-game="daily-word">prób</span> na dobę na każdym stanowisku. Udział nie zależy od rejestracji w bazie dawców.</p><p class="booth-line" id="game-booth-wrap" hidden><i class="ti ti-map-pin" aria-hidden="true"></i> Stoisko: <strong id="game-booth"></strong></p>
   </div>
 </section>
 <main class="section section-tight">
@@ -117,7 +117,7 @@
       </div>
       <p class="link-row">Zarejestrowałeś się na stoisku? Poproś wolontariusza o kod QR, zaznacz swój wydział w statystykach akcji i odbierz dodatkowe próby.</p>
     </div>
-    <p id="end-note" class="hint center" hidden>Limit 5 prób na dobę dotyczy jednego stanowiska i odnawia się codziennie. Na innym stanowisku masz kolejne 5 prób.</p>
+    <p id="end-note" class="hint center" hidden>Limit <span data-game="daily">5</span> <span data-game="daily-word">prób</span> na dobę dotyczy jednego stanowiska i odnawia się codziennie. Na innym stanowisku masz kolejne <span data-game="daily">5</span> <span data-game="daily-word">prób</span>.</p>
     <p class="center"><button class="btn btn-primary" id="end-open-btn" type="button" hidden><i class="ti ti-map-pin" aria-hidden="true"></i> Co dalej</button></p>
 
     <section id="result-cert-section" class="card" hidden>
@@ -133,7 +133,7 @@
 
   <section id="win-section" class="card" hidden>
     <h2><i class="ti ti-trophy" aria-hidden="true"></i> Genotyp 10/10!</h2>
-    <p>Jesteś bliźniakiem genetycznym! W symulatorze szansa na to wynosiła 1 do 300. W rzeczywistości szansa na bliźniaka genetycznego to około 1 do 1 000 000.</p>
+    <p>Jesteś bliźniakiem genetycznym! W symulatorze szansa na to wynosiła 1 do <span data-game="win">300</span>. W rzeczywistości szansa na bliźniaka genetycznego to około 1 do 1 000 000.</p>
     <div class="code-box win-token-box">
       <p class="title3">Twój Token Losu</p>
       <div class="code-big" id="win-token">-</div>
@@ -171,8 +171,8 @@
       <h3>Zasady</h3>
       <ul class="dots">
         <li>Losujesz 10 pozycji i porównujesz je ze wzorem stoiska.</li>
-        <li>Masz 5 prób na dobę na każdym stanowisku. Na innym stanowisku dostajesz kolejne 5 prób.</li>
-        <li>Dodatkowe próby: opublikuj post lub story z oznaczeniem Samorządu Studenckiego PWr i dkms_pl (Facebook, Instagram lub TikTok), pokaż go wolontariuszowi i dostaniesz kod na 5 dodatkowych prób. Dodatkowe próby wykorzystujesz w pierwszej kolejności, przed 5 próbami na stanowisku, i nie znikają o północy.</li>
+        <li>Masz <span data-game="daily">5</span> <span data-game="daily-word">prób</span> na dobę na każdym stanowisku. Na innym stanowisku dostajesz kolejne <span data-game="daily">5</span> <span data-game="daily-word">prób</span>.</li>
+        <li>Dodatkowe próby: opublikuj post lub story z oznaczeniem Samorządu Studenckiego PWr i dkms_pl (Facebook, Instagram lub TikTok), pokaż go wolontariuszowi i dostaniesz kod na <span data-game="post">5</span> dodatkowych <span data-game="post-word">prób</span>. Dodatkowe próby wykorzystujesz w pierwszej kolejności, przed <span data-game="daily">5</span> <span data-game="daily-instr">próbami</span> na stanowisku, i nie znikają o północy.</li>
       </ul>
       <button class="btn btn-primary btn-lg btn-block slide-next" type="button">Dalej <i class="ti ti-chevron-down" aria-hidden="true"></i></button>
     </section>
@@ -204,12 +204,12 @@
     <p id="end-lead-text" class="lead"></p>
     <p id="end-best" class="lead" hidden></p>
     <h3>Zagraj na innym stanowisku</h3>
-    <p>Limit 5 prób na dobę jest liczony osobno dla każdego stanowiska. Podejdź do innego i zeskanuj jego kod QR albo wróć jutro, limit odnawia się codziennie.</p>
+    <p>Limit <span data-game="daily">5</span> <span data-game="daily-word">prób</span> na dobę jest liczony osobno dla każdego stanowiska. Podejdź do innego i zeskanuj jego kod QR albo wróć jutro, limit odnawia się codziennie.</p>
     <ul class="booth-list" id="end-booth-list"></ul>
     <p id="end-booth-hours" hidden></p>
     <p id="end-booth-empty" hidden>Nie ma teraz innych stanowisk. Wróć jutro.</p>
     <div class="fact"><i class="ti ti-gift" aria-hidden="true"></i>
-      <p><strong>Dodatkowe próby.</strong> Opublikuj post lub story z oznaczeniem Samorządu Studenckiego PWr i dkms_pl i pokaż je wolontariuszowi. Wolontariusz pokaże Ci kod QR w kategorii „post”: po jego zeskanowaniu dostaniesz 5 dodatkowych prób (raz dziennie).</p></div>
+      <p><strong>Dodatkowe próby.</strong> Opublikuj post lub story z oznaczeniem Samorządu Studenckiego PWr i dkms_pl i pokaż je wolontariuszowi. Wolontariusz pokaże Ci kod QR w kategorii „post”: po jego zeskanowaniu dostaniesz <span data-game="post">5</span> dodatkowych <span data-game="post-word">prób</span> (raz dziennie).</p></div>
     <section id="end-cert" class="dlg-cert" hidden>
       <h3 id="end-cert-title">Odbierz swój wynik</h3>
       <label for="end-nick">Ksywka lub imię (opcjonalnie)</label>

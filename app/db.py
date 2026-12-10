@@ -65,6 +65,8 @@ CREATE TABLE IF NOT EXISTS day_closures(
   booth_id TEXT NOT NULL, date TEXT NOT NULL, reported INTEGER NOT NULL, submitted_by TEXT NULL, submitted_at TEXT NOT NULL,
   approved_at TEXT NULL, added INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(booth_id, date));
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+-- historia zmian parametrów gry z panelu admina; changes = JSON {pole: [stara, nowa]}
+CREATE TABLE IF NOT EXISTS game_settings_history(id INTEGER PRIMARY KEY, at TEXT NOT NULL, login TEXT NOT NULL, changes TEXT NOT NULL);
 -- dawne kody ekranu Zajęć: nowy link prezentacyjny nie unieważnia poprzednich
 CREATE TABLE IF NOT EXISTS lecture_old_codes(code TEXT PRIMARY KEY, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS volunteers(

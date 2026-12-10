@@ -290,3 +290,24 @@ body:has(dialog[open]) { overflow: hidden; }
   .booth-strip .logo-ss { display: none; }
   .booth-strip img { max-width: 40%; object-fit: contain; }
 }
+
+/* --- panel admina: Szanse i próby --- */
+#odds-form .odds-fieldset { margin: 2.4rem 0 0; }  /* id: .pick z akcja.css (ładowany później) zeruje margines */
+#odds-section h3 { margin-top: 3.2rem; }
+.odds-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); margin-top: 1.2rem; }
+.odds-grid label, #odds-bonus label { margin: 0 0 .4rem; }
+#odds-bonus > div { margin-top: 1.2rem; }
+.odds-sum { margin: 1.2rem 0 0; font-weight: var(--fw-medium); }
+.odds-sum-bad, .odds-err { color: var(--primary); font-weight: var(--fw-medium); }
+.odds-err { margin: .6rem 0 0; font-size: 1.4rem; }
+.odds-err::before { content: "\26A0  "; }
+#odds-form [aria-invalid="true"] { border-color: var(--primary); }
+.odds-bars { margin-top: 1.2rem; display: grid; gap: .4rem; }
+.odds-bar { display: grid; grid-template-columns: 4.4rem 1fr 4.4rem; align-items: center; gap: .8rem; font-size: 1.3rem; }
+.odds-bar-track { height: 1.2rem; background: var(--grey-bg); border: .1rem solid var(--grey-light); }
+.odds-bar-fill { display: block; height: 100%; background: var(--tertiary); }
+.odds-bar-v { text-align: right; font-variant-numeric: tabular-nums; }
+#odds-form .field-warning { margin-top: 2.4rem; }
+#odds-defaults { margin-left: .8rem; }
+.odds-history { padding-left: 2rem; font-size: 1.4rem; }
+.odds-history > li { margin-bottom: 1rem; }

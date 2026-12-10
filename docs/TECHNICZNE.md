@@ -77,6 +77,7 @@ logowanie na dany login jest blokowane na 5 minut (licznik per login, nie per IP
 5 prób na dobę na sesję (ciasteczko `hp_game`) na każdym stoisku (regulamin konkursu §4.2), tabela `booth_plays(session_id, booth_id, date)`; po zmianie doby (Europe/Warsaw) pula wraca.
 Dodatkowe próby zużywane są najpierw, przed pulą 5 prób stoiska (pula schodzi dopiero, gdy nie ma dodatkowych prób); nie wygasają o północy: zgłoszenie nowy / zarejestrowany +10, faktyczny +20, „post” +5 (raz dziennie na sesję, także po końcu zbierania zgłoszeń).
 Sesja jest tylko w ciasteczku (nagłówek `X-Game-Token` i kopia w `localStorage` zostały usunięte); stare ciasteczka nadal działają. Nie ma już `device_tolerance`.
+Dzienny limit, dodatkowe próby (nowy/zarejestrowany, faktyczny, „post”), szansa 10/10 (domyślnie 1 do 300) i rozkład wyników 0-9 edytuje admin w panelu: grupa „Symulator HLA”, sekcja „Szanse i próby”, z historią zmian. Teksty regulaminu konkursu trzeba po zmianie limitu lub bonusów poprawić ręcznie; strony czytają liczby z `GET /api/config` (pole `game`), a w HTML zostają wartości domyślne.
 
 ## Stanowisko „Prezentacja” (dawniej „Zajęcia”)
 

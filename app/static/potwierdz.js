@@ -1,7 +1,16 @@
-import { api, $, h, setMessage } from './common.js';
+import { api, $, h, setMessage, getConfig, proby } from './common.js';
 import { renderDonorCert, showDownload, makeGraphic } from './cert.js';
 
 const msg = $('#state-msg');
+let daily = 5; // daily_attempts z /api/config; bez niego 5 jak w tekstach ponizej
+
+/** Pobiera config.game raz przy starcie; blad zostawia 5. */
+async function loadDaily() {
+  try {
+    const n = Number((await getConfig()).game.daily_attempts);
+    if (n > 0) daily = Math.round(n);
+  } catch (e) { /* zostaje 5 */ }
+}
 const form = $('#vote-form');
 const LABELS = { nowy: 'Nowy dawca', zarejestrowany: 'Zarejestrowany dawca', faktyczny: 'Faktyczny dawca' };
 const ICONS = { nowy: 'ti-user-plus', zarejestrowany: 'ti-id-badge', faktyczny: 'ti-droplet' };
@@ -36,7 +45,7 @@ function showForm(info) {
 function showPost(r) {
   setMessage(msg, '');
   $('#post-text').textContent = 'Masz ' + r.bonus_attempts_granted + ' dodatkowych prób w HLA Match Maker'
-    + (r.booth_name ? ' (stoisko: ' + r.booth_name + ')' : '') + '. Dodatkowe próby wykorzystujesz najpierw, przed 5 próbami na dobę danego stanowiska, i nie znikają o północy.';
+    + (r.booth_name ? ' (stoisko: ' + r.booth_name + ')' : '') + '. Dodatkowe próby wykorzystujesz najpierw, przed ' + daily + ' ' + proby(daily, true) + ' na dobę danego stanowiska, i nie znikają o północy.';
   if (r.play_path) $('#post-play').href = r.play_path;
   showOnly('post-done');
 }
@@ -90,6 +99,7 @@ function buildYears(years) {
 }
 
 async function init() {
+  await loadDaily();
   let dict = { faculties: [], study_years: [] };
   try {
     dict = await api('GET', '/api/dictionary/faculties');
@@ -148,7 +158,7 @@ form.addEventListener('submit', (ev) => {
       + '. Twój wydział jest już w statystykach akcji. Poniżej Twój certyfikat.';
     if (r.bonus_attempts_granted) {
       $('#bonus-title').textContent = 'Masz ' + r.bonus_attempts_granted + ' dodatkowych prób w HLA Match Maker';
-      $('#bonus-text').textContent = 'To podziękowanie za zgłoszenie do statystyk akcji. Dodatkowe próby wykorzystujesz najpierw, przed 5 próbami na dobę danego stanowiska, i nie znikają o północy.';
+      $('#bonus-text').textContent = 'To podziękowanie za zgłoszenie do statystyk akcji. Dodatkowe próby wykorzystujesz najpierw, przed ' + daily + ' ' + proby(daily, true) + ' na dobę danego stanowiska, i nie znikają o północy.';
       if (r.play_path) $('#bonus-play').href = r.play_path;
       $('#bonus-box').hidden = false;
     }

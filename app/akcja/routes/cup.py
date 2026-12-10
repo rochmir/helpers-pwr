@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from ... import auth, config, db
-from ...gra import qrtoken
+from ...gra import qrtoken, settings as gra_settings
 from ...gra.routes.game import attempts_left
 from .. import db as akcja_db
 
@@ -87,7 +87,7 @@ def claim(body: ClaimIn, request: Request, response: Response, conn: sqlite3.Con
             raise HTTPException(410, USED_QR)
         if category == "post":
             today = config.today()
-            bonus = config.CATEGORY_BONUS["post"]
+            bonus = gra_settings.params(conn)["bonus"]["post"]
             conn.execute("UPDATE game_sessions SET bonus_attempts=bonus_attempts+?, post_bonus_date=? WHERE session_id=?",
                          (bonus, today, sid))
             conn.execute("UPDATE cup_qr_codes SET voted_at=? WHERE id=?", (now, code["id"]))
@@ -101,7 +101,7 @@ def claim(body: ClaimIn, request: Request, response: Response, conn: sqlite3.Con
         return {"kind": "post", "bonus_attempts_granted": bonus, "attempts_left": attempts_left(conn, sid),
                 "booth_name": booth["name"], "play_path": _play_path(booth["id"])}
     return {"kind": "vote", "category": category, "booth_name": booth["name"],
-            "bonus": config.CATEGORY_BONUS[category], "claim_until": until}
+            "bonus": gra_settings.params(conn)["bonus"][category], "claim_until": until}
 
 
 @router.get("/api/cup/me")
@@ -119,7 +119,8 @@ def cup_me(sid: str | None = Depends(auth.optional_game_session), conn: sqlite3.
     out["post_today"] = s["post_bonus_date"] == config.today()
     if not out["voted"] and s["cup_claim_until"] and s["cup_claim_until"] > config.now_iso():
         out["claim"] = {"category": s["cup_claim_category"], "booth_name": s["booth_name"],
-                        "bonus": config.CATEGORY_BONUS.get(s["cup_claim_category"], 0), "until": s["cup_claim_until"]}
+                        "bonus": gra_settings.params(conn)["bonus"].get(s["cup_claim_category"], 0),
+                        "until": s["cup_claim_until"]}
     return out
 
 
@@ -146,7 +147,7 @@ def vote(body: VoteIn, sid: str | None = Depends(auth.optional_game_session),
         if body.study_year not in dict(config.STUDY_YEARS):
             raise HTTPException(422, "Nieznany status.")
         category, booth_id = s["cup_claim_category"], s["cup_claim_booth"]
-        bonus = config.CATEGORY_BONUS[category]
+        bonus = gra_settings.params(conn)["bonus"][category]
         cur = conn.execute("UPDATE game_sessions SET cup_voted=1, cup_claim_booth=NULL, cup_claim_category=NULL, "
                            "cup_claim_until=NULL, cup_claim_code=NULL, bonus_attempts=bonus_attempts+? WHERE session_id=? AND cup_voted=0",
                            (bonus, sid))

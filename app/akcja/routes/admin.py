@@ -12,7 +12,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 
-from ... import auth, config, db
+from ... import admin_settings, auth, config, db
 from ...gra import db as gra_db
 from .. import db as akcja_db
 from . import stats
@@ -299,22 +299,11 @@ def put_dictionary(body: DictionaryIn, _: dict = Depends(auth.require_admin),
 
 
 # --- ustawienia i liczby studentów ----------------------------------------------
-def _local_minute(dt) -> str:
-    return dt.astimezone(config.TZ).strftime("%Y-%m-%dT%H:%M")
-
-
-def _deadline_view(conn: sqlite3.Connection, key: str, effective, default) -> dict:
-    """Termin do panelu: obowiązujący (czas Warsaw, do ``datetime-local``), domyślny z env/kodu i czy jest nadpisany."""
-    return {"value": _local_minute(effective), "default": _local_minute(default),
-            "custom": bool(db.get_setting(conn, key))}
-
-
 def _settings_view(conn: sqlite3.Connection) -> dict:
     return {"facebook_url": db.get_setting(conn, "facebook_url"),
-            "cup_deadline": _deadline_view(conn, "cup_deadline", config.cup_deadline(),
-                                           config.env_deadline("CUP_DEADLINE", config.DEFAULT_CUP_DEADLINE)),
-            "contest_deadline": _deadline_view(conn, "contest_deadline", config.contest_deadline(),
-                                               config.env_deadline("CONTEST_DEADLINE", config.DEFAULT_CONTEST_DEADLINE))}
+            "cup_deadline": admin_settings.deadline_view(conn, "cup_deadline", config.cup_deadline(),
+                                                         config.env_deadline("CUP_DEADLINE", config.DEFAULT_CUP_DEADLINE)),
+            "contest_deadline": admin_settings.contest_deadline_view(conn)}
 
 
 @router.get("/settings")
@@ -322,28 +311,21 @@ def get_settings(_: dict = Depends(auth.require_admin), conn: sqlite3.Connection
     return _settings_view(conn)
 
 
-def _normalize_deadline(raw: str | None, label: str) -> str:
-    """Pusty = powrót do wartości domyślnej (env); inaczej poprawna data i godzina, zapis w czasie Warsaw z dokładnością do minuty."""
-    if raw is None or not raw.strip():
-        return ""
-    dt = config.parse_deadline(raw)
-    if dt is None:
-        raise HTTPException(422, f"{label}: niepoprawna data i godzina.")
-    return _local_minute(dt)
-
-
 @router.put("/settings")
 def put_settings(body: SettingsIn, _: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
-    url = body.facebook_url.strip()
-    if url and (not url.startswith("https://") or len(url) <= 8 or any(c.isspace() for c in url)):
-        raise HTTPException(422, "Link do Facebooka musi zaczynać się od https://.")
-    cup = _normalize_deadline(body.cup_deadline, "Koniec zbierania zgłoszeń do statystyk")
-    contest = _normalize_deadline(body.contest_deadline, "Koniec przyjmowania zgłoszeń do konkursu")
+    # Link do Facebooka i termin konkursu są też w formularzu gry: zapisujemy je tylko, gdy przyszły w żądaniu,
+    # żeby zapis jednego formularza nie czyścił pól drugiego.
+    sent = body.model_fields_set
+    url = admin_settings.normalize_facebook_url(body.facebook_url)
+    cup = admin_settings.normalize_deadline(body.cup_deadline, "Koniec zbierania zgłoszeń do statystyk")
+    contest = admin_settings.normalize_deadline(body.contest_deadline, admin_settings.CONTEST_DEADLINE_LABEL)
     with db.tx(conn):
-        db.set_setting(conn, "facebook_url", url)
-        # pole pominięte (None) też resetuje do domyślnego: panel zawsze wysyła oba pola
+        if "facebook_url" in sent:
+            db.set_setting(conn, "facebook_url", url)
+        # pominięty cup_deadline (None) resetuje do domyślnego
         db.set_setting(conn, "cup_deadline", cup)
-        db.set_setting(conn, "contest_deadline", contest)
+        if "contest_deadline" in sent:
+            db.set_setting(conn, "contest_deadline", contest)
     return _settings_view(conn)
 
 

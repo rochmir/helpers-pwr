@@ -15,8 +15,8 @@ def force_matches(monkeypatch, seq):
     """Kolejne zwykłe rzuty dają zadane liczby zgodnych pozycji."""
     it = iter(seq)
     rng = random.Random(1)
-    monkeypatch.setattr(game, "is_win", lambda rng=None: False)
-    monkeypatch.setattr(game, "roll", lambda target, rng_=None: (lambda k: (k, game.make_match(target, k, rng)))(next(it)))
+    monkeypatch.setattr(game, "is_win", lambda *a, **k: False)
+    monkeypatch.setattr(game, "roll", lambda target, *a, **k: (lambda k: (k, game.make_match(target, k, rng)))(next(it)))
 
 
 def roll(c, booth):
@@ -47,7 +47,7 @@ def test_best_today(client, booth, monkeypatch):
 
 def test_best_today_win_is_ten_and_resets_next_day(client, booth, monkeypatch):
     new_session(client, booth)
-    monkeypatch.setattr(game, "is_win", lambda rng=None: True)
+    monkeypatch.setattr(game, "is_win", lambda *a, **k: True)
     assert roll(client, booth).json()["best_today"] == 10
     monkeypatch.setattr(config, "today", lambda: "2099-01-01")
     assert client.get("/api/game/me").json()["best_today"] == 0

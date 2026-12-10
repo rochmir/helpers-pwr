@@ -25,9 +25,11 @@ def new_genotype(taken: Callable[[str], bool], rng: random.Random | None = None)
             return g
 
 
-def pick_matches(rng: random.Random) -> int:
-    ks = list(MATCH_WEIGHTS)
-    return rng.choices(ks, weights=[MATCH_WEIGHTS[k] for k in ks])[0]
+def pick_matches(rng: random.Random, weights: list[int] | None = None) -> int:
+    """Liczba zgodnych pozycji; ``weights`` to 10 wag (indeks = k), domyślnie ``MATCH_WEIGHTS``."""
+    if weights is None:
+        weights = [MATCH_WEIGHTS[k] for k in range(LENGTH)]
+    return rng.choices(range(len(weights)), weights=weights)[0]
 
 
 def make_match(target: str, k: int, rng: random.Random) -> str:
@@ -42,15 +44,15 @@ def make_match(target: str, k: int, rng: random.Random) -> str:
     return "".join(out)
 
 
-def is_win(rng: random.Random | None = None) -> bool:
-    """Szansa 1/300 na trafienie całego genotypu."""
+def is_win(one_in: int = WIN_ONE_IN, rng: random.Random | None = None) -> bool:
+    """Szansa 1/``one_in`` (domyślnie 1/300) na trafienie całego genotypu."""
     if rng is not None:
-        return rng.randrange(WIN_ONE_IN) == 0
-    return secrets.randbelow(WIN_ONE_IN) == 0
+        return rng.randrange(one_in) == 0
+    return secrets.randbelow(one_in) == 0
 
 
-def roll(target: str, rng: random.Random | None = None) -> tuple[int, str]:
+def roll(target: str, rng: random.Random | None = None, weights: list[int] | None = None) -> tuple[int, str]:
     """Zwykły (nie-wygrywający) rzut: (liczba zgodnych pozycji, genotyp gracza)."""
     rng = rng or random.SystemRandom()
-    k = pick_matches(rng)
+    k = pick_matches(rng, weights)
     return k, make_match(target, k, rng)

@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from ... import auth, config, db
-from .. import db as gra_db, logic as game, qrtoken, testing
+from .. import db as gra_db, logic as game, qrtoken, settings as gra_settings, testing
 
 router = APIRouter()
 SCAN_AGAIN = "Zeskanuj ponownie kod QR ze stoiska."
@@ -44,10 +44,11 @@ def play_key_valid(conn: sqlite3.Connection, key: str) -> bool:
 
 
 def booth_pool(conn: sqlite3.Connection, sid: str, booth_id: str, date: str) -> int:
-    """Próby, które zostały sesji na stanowisku dziś (§4.2 regulaminu: 5 na dobę na sesję na każdym stanowisku)."""
+    """Próby, które zostały sesji na stanowisku dziś (§4.2 regulaminu: domyślnie 5 na dobę na sesję na każdym stanowisku;
+    liczba z parametrów gry)."""
     row = conn.execute("SELECT attempts FROM booth_plays WHERE session_id=? AND booth_id=? AND date=?",
                        (sid, booth_id, date)).fetchone()
-    return max(0, config.DAILY_ATTEMPTS - (row["attempts"] if row else 0))
+    return max(0, gra_settings.params(conn)["daily_attempts"] - (row["attempts"] if row else 0))
 
 
 def game_state(conn: sqlite3.Connection, sid: str) -> dict:
@@ -56,7 +57,7 @@ def game_state(conn: sqlite3.Connection, sid: str) -> dict:
                      "FROM game_sessions WHERE session_id=?", (sid,)).fetchone()
     a = conn.execute("SELECT best FROM game_attempts WHERE session_id=? AND date=?", (sid, config.today())).fetchone()
     pass_ok = bool(s["pass_booth"] and s["pass_until"] and s["pass_until"] > config.now_iso())
-    left = config.DAILY_ATTEMPTS
+    left = gra_settings.params(conn)["daily_attempts"]
     if pass_ok:
         left = booth_pool(conn, sid, s["pass_booth"], config.today())
     lecture = bool(pass_ok and conn.execute("SELECT is_lecture FROM booths WHERE id=?", (s["pass_booth"],)).fetchone()[0])
@@ -193,14 +194,15 @@ def _roll(conn: sqlite3.Connection, sid: str, booth_id: str) -> dict:
         old = booth["current_genotype"]
         armed = testing.consume_arm(sid)  # trafienie z narzędzi testowych ma seq 0 i nie liczy się do numeracji
         won = dict.fromkeys(WON_FIELDS)
-        if armed or (not has_won and game.is_win()):
+        p = gra_settings.params(conn)
+        if armed or (not has_won and game.is_win(one_in=p["win_one_in"])):
             gra_db.record_win(conn, booth["id"], sid=sid, is_test=armed)
             conn.execute("UPDATE game_sessions SET has_won=1 WHERE session_id=?", (sid,))
             st = game_state(conn, sid)
             won = {k: st[k] for k in WON_FIELDS}
             matches, player, has_won, win = len(old), old, True, True
         else:
-            matches, player = game.roll(old)
+            matches, player = game.roll(old, weights=p["match_weights"])
             win = False
         best = max(prev_best, matches)
         conn.execute("UPDATE game_attempts SET best=? WHERE session_id=? AND date=?", (best, sid, today))

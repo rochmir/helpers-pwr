@@ -1,4 +1,4 @@
-import { api, $, h, formatDateRange } from './common.js';
+import { api, $, h, formatDateRange, getConfig, fillGame } from './common.js';
 import { countUp } from './akcja-common.js';
 
 // E-mail przechodzi na /login przez sessionStorage, zeby nie trafial do adresu (i logow po drodze).
@@ -79,3 +79,4 @@ async function loadBooths() {
 revealTimeline();
 liveTotal();
 loadBooths();
+getConfig().then(fillGame).catch(() => { /* zostaje tekst z HTML */ });

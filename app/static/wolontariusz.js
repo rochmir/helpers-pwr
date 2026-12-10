@@ -1,5 +1,5 @@
 // Czesc panelu dla wolontariusza (liczniki stoiska i jednorazowy kod QR do zgłoszenia w statystykach). Logowanie i wybor stoiska robi login.js.
-import { api, $, setMessage, qrUrl } from './common.js';
+import { api, $, setMessage, qrUrl, getConfig } from './common.js';
 
 const msg = $('#panel-msg');
 const CATS = {
@@ -28,6 +28,26 @@ let code = null; // { id, status, scannedAt }
 let ctx = { role: 'volunteer', boothId: '' };
 let wired = false;
 let cupClosed = false;
+
+/** „+1 próbę”, „+3 próby”, „+5 prób” (biernik). Lokalnie, bez zależności od wspólnego pomocnika. */
+function triesText(n) {
+  const few = n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14);
+  return '+' + n + ' ' + (n === 1 ? 'próbę' : few ? 'próby' : 'prób');
+}
+
+/** Premia za post z /api/config (game.bonus.post); bez niej zostają teksty domyślne (+5 prób). */
+function applyPostBonus() {
+  getConfig().then((c) => {
+    const n = c && c.game && c.game.bonus ? c.game.bonus.post : undefined;
+    if (!Number.isInteger(n)) return;
+    const t = triesText(n);
+    CATS.post.label = 'Post / story (' + t + ')';
+    STATES.granted.badge = 'Zużyty, przyznano ' + t;
+    STATES.granted.overlay = 'Zużyty: przyznano ' + t;
+    const note = $('#qr-post-note');
+    if (note) note.textContent = 'post/relacja, ' + t;
+  }).catch(() => { /* zostają teksty domyślne */ });
+}
 
 const radios = () => [...document.querySelectorAll('input[name="qr-cat"]')];
 const meUrl = () => '/api/volunteer/me' + (ctx.role !== 'volunteer' && ctx.boothId ? '?booth_id=' + encodeURIComponent(ctx.boothId) : '');
@@ -252,6 +272,7 @@ function wire() {
 /** Uruchamia (lub przelacza na inne stoisko) czesc wolontariusza. me = { role, booth: {id,name}|null }. */
 export function initVolunteer(me) {
   wire();
+  applyPostBonus();
   const boothId = me && me.booth ? me.booth.id : '';
   if (boothId !== ctx.boothId) { hideQr(); clearSelection(); }
   ctx = { role: me ? me.role : 'volunteer', boothId };

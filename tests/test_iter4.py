@@ -23,7 +23,7 @@ def exhaust(c, booth, n=5):
 
 
 def always_win(monkeypatch):
-    monkeypatch.setattr(game, "is_win", lambda rng=None: True)
+    monkeypatch.setattr(game, "is_win", lambda *a, **k: True)
 
 
 # --- limit prób na sesję i stanowisko -------------------------------------------
@@ -118,7 +118,7 @@ def test_win_token_and_seq(admin, booth, other_clients, monkeypatch):
 
 
 def test_non_win_roll_has_empty_won_fields(booth, client, monkeypatch):
-    monkeypatch.setattr(game, "is_win", lambda rng=None: False)
+    monkeypatch.setattr(game, "is_win", lambda *a, **k: False)
     new_session(client, booth)
     d = roll(client, booth).json()
     assert d["won_token"] is None and d["won_seq"] is None and d["won_at"] is None
@@ -126,7 +126,7 @@ def test_non_win_roll_has_empty_won_fields(booth, client, monkeypatch):
 
 
 def test_test_win_has_seq_zero_and_is_hidden(admin, booth, monkeypatch):
-    monkeypatch.setattr(game, "is_win", lambda rng=None: False)
+    monkeypatch.setattr(game, "is_win", lambda *a, **k: False)
     new_session(admin, booth)
     assert admin.post("/api/admin/test/arm-win", json={}).status_code == 200
     d = roll(admin, booth).json()

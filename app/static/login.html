@@ -111,7 +111,7 @@
             <span class="cat-body"><i class="ti ti-droplet cat-icon" aria-hidden="true"></i><strong>Faktyczny dawca</strong><small>legitymacja Dawcy Przeszczepu</small></span>
             <i class="ti ti-circle-check-filled cat-check" aria-hidden="true"></i></label>
           <label class="cat-card"><input class="sr-only" type="radio" name="qr-cat" value="post">
-            <span class="cat-body"><i class="ti ti-brand-instagram cat-icon" aria-hidden="true"></i><strong>Post / story</strong><small>post/relacja, +5 prób</small></span>
+            <span class="cat-body"><i class="ti ti-brand-instagram cat-icon" aria-hidden="true"></i><strong>Post / story</strong><small id="qr-post-note">post/relacja, +5 prób</small></span>
             <i class="ti ti-circle-check-filled cat-check" aria-hidden="true"></i></label>
         </div>
       </fieldset>
@@ -290,6 +290,60 @@
         <button class="btn btn-primary" id="social-btn" type="button"><i class="ti ti-photo" aria-hidden="true"></i> Generuj grafikę</button>
         <div id="social-output" class="download" hidden></div>
       </div>
+    </section>
+    <section id="odds-section" class="card" data-group="contest">
+      <h2>Szanse i próby</h2>
+      <form id="odds-form" novalidate>
+        <label for="odds-win">Szansa na Genotyp 10/10: 1 na</label>
+        <input type="number" id="odds-win" inputmode="numeric" min="1" max="1000000" step="1" required aria-describedby="odds-win-pct odds-win-err">
+        <p class="hint" id="odds-win-pct" aria-live="polite"></p>
+        <p class="odds-err" id="odds-win-err" hidden></p>
+
+        <fieldset class="pick odds-fieldset">
+          <legend>Rozkład pozostałych wyników</legend>
+          <p class="hint" id="odds-weights-hint">Dotyczy losowań, które nie są wygraną 10/10: jaki procent z nich ma daną liczbę zgodnych pozycji. Liczby całkowite, suma musi wynosić 100%.</p>
+          <div class="odds-grid" id="odds-weights"></div>
+          <p class="odds-sum" id="odds-sum" aria-live="polite"></p>
+          <div class="odds-bars" id="odds-bars"></div>
+        </fieldset>
+
+        <label for="odds-daily">Limit prób na dobę na stanowisku</label>
+        <input type="number" id="odds-daily" inputmode="numeric" min="1" max="100" step="1" required aria-describedby="odds-daily-err">
+        <p class="odds-err" id="odds-daily-err" hidden></p>
+
+        <fieldset class="pick odds-fieldset">
+          <legend>Dodatkowe próby</legend>
+          <div class="field-row" id="odds-bonus"></div>
+        </fieldset>
+
+        <label for="set-contest-deadline">Koniec przyjmowania zgłoszeń do konkursu HLA</label>
+        <input type="datetime-local" id="set-contest-deadline" step="60">
+        <p class="hint" id="set-contest-deadline-hint"></p>
+        <details class="help"><summary><i class="ti ti-help-circle" aria-hidden="true"></i> Pomoc</summary><p class="hint">Czas Europe/Warsaw. Puste pole = wartość domyślna (zmienna CONTEST_DEADLINE albo termin z regulaminu).</p></details>
+        <label for="set-facebook">Adres profilu Facebook Samorządu (miejsce zgłoszeń konkursowych)</label>
+        <input type="url" id="set-facebook" placeholder="https://www.facebook.com/..." autocomplete="off" spellcheck="false" aria-describedby="set-facebook-err">
+        <p class="hint">Musi zaczynać się od https://. Pusty adres = gracze zobaczą instrukcję bez linku.</p>
+        <p class="odds-err" id="set-facebook-err" hidden></p>
+
+        <p class="field-warning"><i class="ti ti-alert-triangle" aria-hidden="true"></i> Limit prób i dodatkowe próby są też zapisane w regulaminie konkursu (§3 ust. 3 i 4). Po ich zmianie zaktualizuj regulamin w sekcji „Regulaminy i dokumenty”. Przyznane już dodatkowe próby nie są przeliczane. Zmiany działają od razu dla wszystkich graczy.</p>
+        <button class="btn btn-primary" id="odds-save" type="submit"><i class="ti ti-device-floppy" aria-hidden="true"></i> Zapisz</button>
+        <button class="btn" id="odds-defaults" type="button"><i class="ti ti-restore" aria-hidden="true"></i> Przywróć domyślne</button>
+        <p class="hint">„Przywróć domyślne” tylko wypełnia formularz. Zmiany zapisuje dopiero „Zapisz”.</p>
+      </form>
+
+      <h3>Historia zmian</h3>
+      <ul class="odds-history" id="odds-history"></ul>
+      <p class="hint" id="odds-history-empty" hidden>Brak zmian.</p>
+
+      <dialog id="odds-dialog" class="dlg" aria-labelledby="odds-dialog-title">
+        <div class="dlg-body">
+          <h2 id="odds-dialog-title">Zapisać zmiany?</h2>
+          <ul id="odds-changes"></ul>
+          <p class="lead">Zmiana działa od razu dla wszystkich graczy.</p>
+          <button class="btn btn-primary btn-block" id="odds-confirm" type="button">Tak, zapisz</button>
+          <button class="btn btn-inverted btn-block" id="odds-cancel" type="button">Anuluj</button>
+        </div>
+      </dialog>
     </section>
     <section id="booths-section" class="card" data-group="setup">
       <h2>Stoiska</h2>
@@ -474,13 +528,7 @@
         <label for="set-cup-deadline">Koniec zbierania zgłoszeń do statystyk</label>
         <input type="datetime-local" id="set-cup-deadline" step="60">
         <p class="hint" id="set-cup-deadline-hint"></p>
-        <label for="set-contest-deadline">Koniec przyjmowania zgłoszeń do konkursu HLA</label>
-        <input type="datetime-local" id="set-contest-deadline" step="60">
-        <p class="hint" id="set-contest-deadline-hint"></p>
-        <details class="help"><summary><i class="ti ti-help-circle" aria-hidden="true"></i> Pomoc</summary><p class="hint">Czas Europe/Warsaw. Puste pole = wartość domyślna (zmienne CUP_DEADLINE i CONTEST_DEADLINE albo termin z regulaminu). Po tym terminie wolontariusze nie wydadzą kodu zgłoszenia (nowy, zarejestrowany, faktyczny), a kategoria „post” działa dalej.</p></details>
-        <label for="set-facebook">Adres profilu Facebook Samorządu (miejsce zgłoszeń konkursowych)</label>
-        <input type="url" id="set-facebook" placeholder="https://www.facebook.com/..." autocomplete="off" spellcheck="false">
-        <p class="hint">Musi zaczynać się od https://. Pusty adres = gracze zobaczą instrukcję bez linku.</p>
+        <details class="help"><summary><i class="ti ti-help-circle" aria-hidden="true"></i> Pomoc</summary><p class="hint">Czas Europe/Warsaw. Puste pole = wartość domyślna (zmienna CUP_DEADLINE albo termin z regulaminu). Po tym terminie wolontariusze nie wydadzą kodu zgłoszenia (nowy, zarejestrowany, faktyczny), a kategoria „post” działa dalej. Termin konkursu HLA jest w sekcji „Szanse i próby”.</p></details>
         <button class="btn btn-primary" type="submit"><i class="ti ti-device-floppy" aria-hidden="true"></i> Zapisz ustawienia</button>
       </form>
     </section>

@@ -3,7 +3,7 @@ import { api, $, h, icon, setMessage, formatWarsaw, formatDateTime, formatDateRa
 import { initStats } from './stats-admin.js';
 import { initClosures } from './closures-admin.js';
 import { renderSocial, renderDonorCert, showDownload, makeGraphic } from './cert.js';
-import { initGameAdmin, genotypeCell, boothGameMenu, boothGameAction, loadWins, wireGamePreviews, T, updateTestLinks, testResult, runTest, refreshTestStatus } from './gra-admin.js';
+import { initGameAdmin, loadGameSettings, genotypeCell, boothGameMenu, boothGameAction, loadWins, wireGamePreviews, T, updateTestLinks, testResult, runTest, refreshTestStatus } from './gra-admin.js';
 
 const msg = $('#panel-msg');
 let booths = [];
@@ -20,7 +20,7 @@ async function guard(fn, target = msg) {
 }
 
 // Czesc gry (gra-admin.js) dostaje zaleznosci panelu bez importu admin.js (bez cyklu modulow).
-initGameAdmin({ guard, loadBooths, loadDays, toggleRowBox, getBooths: () => booths });
+initGameAdmin({ guard, loadBooths, loadDays, toggleRowBox, fillDeadline, getBooths: () => booths });
 
 /** Wczytuje wszystkie sekcje admina (wywolywane raz po zalogowaniu administratora). */
 export async function initAdmin(role = 'admin') {
@@ -31,7 +31,7 @@ export async function initAdmin(role = 'admin') {
   const shared = [loadBooths(), loadVolunteers(), loadHours(), loadVotes(), initStats(), initClosures()];
   if (role !== 'admin') { await Promise.all(shared); return; }
   await Promise.all([...shared, loadDictionary(), loadDays(), refreshTestStatus(), loadDefaultPassword(), loadWins(),
-    loadPartners(), loadSettings(), loadLegal()]);
+    loadPartners(), loadSettings(), loadGameSettings(), loadLegal()]);
 }
 
 async function loadHours() {
@@ -594,25 +594,16 @@ function fillDeadline(inputSel, hintSel, d) {
 async function loadSettings() {
   await guard(async () => {
     const st = await api('GET', '/api/admin/settings');
-    $('#set-facebook').value = st.facebook_url || '';
     fillDeadline('#set-cup-deadline', '#set-cup-deadline-hint', st.cup_deadline);
-    fillDeadline('#set-contest-deadline', '#set-contest-deadline-hint', st.contest_deadline);
   });
 }
 
 $('#settings-form').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   await guard(async () => {
-    const url = $('#set-facebook').value.trim();
-    if (url && !url.startsWith('https://')) throw new Error('Adres Facebooka musi zaczynać się od https://.');
-    const st = await api('PUT', '/api/admin/settings', {
-      facebook_url: url,
-      cup_deadline: $('#set-cup-deadline').value || '',
-      contest_deadline: $('#set-contest-deadline').value || '',
-    });
-    $('#set-facebook').value = st.facebook_url || '';
+    // termin konkursu i link do Facebooka zapisuje sekcja „Szanse i próby” (gra-admin.js)
+    const st = await api('PUT', '/api/admin/settings', { cup_deadline: $('#set-cup-deadline').value || '' });
     fillDeadline('#set-cup-deadline', '#set-cup-deadline-hint', st.cup_deadline);
-    fillDeadline('#set-contest-deadline', '#set-contest-deadline-hint', st.contest_deadline);
     setMessage(msg, 'Ustawienia zapisane.', 'ok');
   });
 });

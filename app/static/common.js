@@ -149,6 +149,41 @@ export function getConfig() {
   return configPromise;
 }
 
+/** Odmiana „próba”: bez `instr` dopełniacz/biernik (1: próbę, 2-4: próby, reszta: prób); z `instr` narzędnik (1: próbą, reszta: próbami). */
+export function proby(n, instr = false) {
+  if (instr) return n === 1 ? 'próbą' : 'próbami';
+  if (n === 1) return 'próbę';
+  const m10 = n % 10, m100 = n % 100;
+  if (m10 >= 2 && m10 <= 4 && !(m100 >= 12 && m100 <= 14)) return 'próby';
+  return 'prób';
+}
+
+/** Wypelnia elementy [data-game] liczbami z config.game (GET /api/config). Brak/bledne pole zostawia tekst z HTML.
+ *  Klucze: win (win_one_in), daily (daily_attempts), daily-word, daily-instr, post (bonus.post), post-word, post-instr. */
+export function fillGame(cfg) {
+  const g = cfg && cfg.game;
+  if (!g || typeof g !== 'object') return;
+  const num = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.round(Number(v)) : null);
+  const daily = num(g.daily_attempts);
+  const post = num(g.bonus && g.bonus.post);
+  const win = num(g.win_one_in);
+  const set = (key, text) => {
+    if (text === null) return;
+    for (const el of document.querySelectorAll('[data-game="' + key + '"]')) el.textContent = text;
+  };
+  if (daily !== null) {
+    set('daily', String(daily));
+    set('daily-word', proby(daily));
+    set('daily-instr', proby(daily, true));
+  }
+  if (post !== null) {
+    set('post', String(post));
+    set('post-word', proby(post));
+    set('post-instr', proby(post, true));
+  }
+  if (win !== null) set('win', win.toLocaleString('pl-PL'));
+}
+
 /** Tekst stoiska: "Budynek - Nazwa, 3-7 listopada" (lista w /graj). */
 export function boothText(b) {
   const label = (b.building ? b.building + ' - ' : '') + b.name;

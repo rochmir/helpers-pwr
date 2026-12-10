@@ -71,7 +71,7 @@ def roll(c, booth):
 
 
 def always_win(monkeypatch):
-    monkeypatch.setattr(game, "is_win", lambda rng=None: True)
+    monkeypatch.setattr(game, "is_win", lambda *a, **k: True)
 
 
 def set_clock(monkeypatch, dt):
@@ -144,7 +144,7 @@ def test_token_submit_once_unsubmit(admin, booth, other_clients, monkeypatch):
 
 
 def test_test_token_is_treated_as_nonexistent(admin, booth, monkeypatch, conn):
-    monkeypatch.setattr(game, "is_win", lambda rng=None: False)
+    monkeypatch.setattr(game, "is_win", lambda *a, **k: False)
     new_session(admin, booth)
     admin.post("/api/admin/test/arm-win", json={})
     token = roll(admin, booth).json()["won_token"]

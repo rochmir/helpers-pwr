@@ -5,7 +5,7 @@ import { renderGenotype } from './gra-common.js';
 import { renderPlayerCert, renderResultCert, showDownload } from './cert.js';
 
 const msg = $('#panel-msg');
-// Zaleznosci z admin.js (guard, loadBooths, loadDays, toggleRowBox, getBooths); ustawiane raz przez initGameAdmin.
+// Zaleznosci z admin.js (guard, loadBooths, loadDays, toggleRowBox, fillDeadline, getBooths); ustawiane raz przez initGameAdmin.
 let ctx = null;
 const guard = (fn) => ctx.guard(fn);
 
@@ -346,4 +346,184 @@ $('#token-unsubmit').addEventListener('click', async () => {
     setMessage(msg, 'Oznaczenie cofnięte.', 'ok');
     await Promise.all([lookupToken(checkedToken), loadWins()]);
   });
+});
+
+// ---------- szanse i próby (ustawienia gry; tylko administrator) ----------
+const BONUS = [['nowy', 'Nowy dawca'], ['zarejestrowany', 'Zarejestrowany dawca'], ['faktyczny', 'Faktyczny dawca'], ['post', 'Post / story']];
+const FIELD_PL = {
+  win_one_in: 'Szansa 10/10', match_weights: 'Rozkład 0-9', daily_attempts: 'Limit prób',
+  bonus: 'Dodatkowe próby', contest_deadline: 'Koniec zgłoszeń do konkursu', facebook_url: 'Link do Facebooka',
+};
+for (const [k, l] of BONUS) FIELD_PL['bonus.' + k] = 'Dodatkowe próby: ' + l.toLowerCase();
+let gameSettings = null; // ostatni stan z serwera (do podsumowania zmian i „Przywróć domyślne”)
+
+const weightInputs = () => [...document.querySelectorAll('#odds-weights input')];
+const intOf = (el) => (/^\d+$/.test(el.value.trim()) ? Number(el.value.trim()) : NaN);
+const pctPl = (v) => new Intl.NumberFormat('pl-PL', v >= 0.01 ? { maximumFractionDigits: 2 } : { maximumSignificantDigits: 2 }).format(v) + '%';
+const deadlineOf = (d) => (d && d.custom ? d.value : '');
+
+function buildOddsForm() {
+  const grid = $('#odds-weights');
+  for (let k = 0; k < 10; k++) {
+    grid.append(h('div', {}, h('label', { for: 'odds-w-' + k }, k + '/10'),
+      h('input', { type: 'number', id: 'odds-w-' + k, inputmode: 'numeric', min: '0', max: '100', step: '1', required: '', 'aria-describedby': 'odds-weights-hint odds-sum' })));
+  }
+  $('#odds-bonus').append(...BONUS.map(([k, l]) => h('div', {}, h('label', { for: 'odds-bonus-' + k }, l),
+    h('input', { type: 'number', id: 'odds-bonus-' + k, inputmode: 'numeric', min: '0', max: '100', step: '1', required: '', 'aria-describedby': 'odds-bonus-' + k + '-err' }),
+    h('p', { class: 'odds-err', id: 'odds-bonus-' + k + '-err', hidden: '' }))));
+}
+
+/** Podpowiedź z procentem szansy, licznik sumy rozkładu i słupki podglądu. */
+function updateOddsPreview() {
+  const n = intOf($('#odds-win'));
+  $('#odds-win-pct').textContent = n >= 1 ? 'To ' + pctPl(100 / n) + ' na każdą próbę.' : '';
+  const ws = weightInputs().map(intOf);
+  const sum = ws.reduce((a, w) => a + (Number.isNaN(w) ? 0 : w), 0);
+  const ok = sum === 100 && !ws.some(Number.isNaN);
+  const el = $('#odds-sum');
+  el.className = 'odds-sum' + (ok ? '' : ' odds-sum-bad');
+  el.textContent = 'Suma: ' + sum + '%' + (ok ? '' : (sum === 100 ? '. Uzupełnij puste pola.' : '. Błąd: suma musi wynosić 100% (' + (sum < 100 ? 'brakuje ' + (100 - sum) : 'o ' + (sum - 100) + ' za dużo') + ').'));
+  $('#odds-bars').replaceChildren(...ws.map((w, k) => {
+    const v = Number.isNaN(w) ? 0 : Math.min(w, 100);
+    const fill = h('span', { class: 'odds-bar-fill' });
+    fill.style.width = v + '%';
+    return h('div', { class: 'odds-bar' }, h('span', { class: 'odds-bar-k' }, k + '/10'), h('span', { class: 'odds-bar-track', 'aria-hidden': 'true' }, fill), h('span', { class: 'odds-bar-v' }, v + '%'));
+  }));
+}
+
+function fillOddsForm(s, withMeta = true) {
+  $('#odds-win').value = s.win_one_in;
+  weightInputs().forEach((el, k) => { el.value = s.match_weights[k]; });
+  $('#odds-daily').value = s.daily_attempts;
+  for (const [k] of BONUS) $('#odds-bonus-' + k).value = s.bonus[k];
+  if (withMeta) {
+    ctx.fillDeadline('#set-contest-deadline', '#set-contest-deadline-hint', s.contest_deadline);
+    $('#set-facebook').value = s.facebook_url || '';
+  }
+  clearOddsErrors();
+  updateOddsPreview();
+}
+
+function fmtVal(field, v) {
+  if (v === null || v === undefined || v === '') return field === 'contest_deadline' ? 'domyślny' : 'brak';
+  if (field === 'win_one_in') return '1/' + v;
+  if (field === 'contest_deadline' && typeof v === 'object') return v.custom ? v.value : 'domyślny';
+  if (Array.isArray(v)) return v.join(' / ');
+  if (typeof v === 'object') return BONUS.map(([k, l]) => l + ' ' + v[k]).join(', ');
+  return String(v);
+}
+
+function renderOddsHistory(list) {
+  const ul = $('#odds-history');
+  ul.replaceChildren(...(list || []).map((e) => h('li', {}, h('strong', {}, formatWarsaw(e.at) + ', ' + e.login),
+    h('ul', {}, ...Object.entries(e.changes || {}).map(([f, [a, b]]) => h('li', {}, (FIELD_PL[f] || f) + ': ' + fmtVal(f, a) + ' → ' + fmtVal(f, b)))))));
+  $('#odds-history-empty').hidden = ul.children.length > 0;
+}
+
+function applyGameSettings(s) {
+  gameSettings = s;
+  fillOddsForm(s);
+  renderOddsHistory(s.history);
+}
+
+export async function loadGameSettings() {
+  await guard(async () => applyGameSettings(await api('GET', '/api/admin/game-settings')));
+}
+
+function clearOddsErrors() {
+  for (const el of document.querySelectorAll('#odds-form .odds-err')) { el.hidden = true; el.textContent = ''; }
+  for (const el of document.querySelectorAll('#odds-form [aria-invalid]')) el.removeAttribute('aria-invalid');
+}
+
+/** Sprawdza formularz; błędy obok pól, fokus na pierwszym błędnym. Zwraca dane do PUT albo null. */
+function readOddsForm() {
+  clearOddsErrors();
+  const bad = [];
+  const fail = (input, errId, text) => {
+    input.setAttribute('aria-invalid', 'true');
+    if (errId) { $(errId).textContent = text; $(errId).hidden = false; }
+    bad.push(input);
+  };
+  const range = (el, lo, hi, errId) => {
+    const v = intOf(el);
+    if (Number.isNaN(v) || v < lo || v > hi) fail(el, errId, 'Wpisz liczbę całkowitą od ' + lo + ' do ' + hi + '.');
+    return v;
+  };
+  const win = range($('#odds-win'), 1, 1000000, '#odds-win-err');
+  const weights = weightInputs().map((el) => {
+    const v = intOf(el);
+    if (Number.isNaN(v) || v < 0 || v > 100) fail(el, null, '');
+    return v;
+  });
+  if (weights.reduce((a, w) => a + w, 0) !== 100) {
+    for (const el of weightInputs()) if (!bad.includes(el)) { el.setAttribute('aria-invalid', 'true'); bad.push(el); }
+  }
+  const daily = range($('#odds-daily'), 1, 100, '#odds-daily-err');
+  const bonus = {};
+  for (const [k] of BONUS) bonus[k] = range($('#odds-bonus-' + k), 0, 100, '#odds-bonus-' + k + '-err');
+  const url = $('#set-facebook').value.trim();
+  if (url && !url.startsWith('https://')) fail($('#set-facebook'), '#set-facebook-err', 'Adres Facebooka musi zaczynać się od https://.');
+  updateOddsPreview(); // licznik sumy pokazuje błąd rozkładu
+  if (bad.length) {
+    const first = document.querySelector('#odds-form [aria-invalid="true"]'); // pierwszy w kolejności formularza
+    (first || bad[0]).focus();
+    setMessage(msg, 'Popraw zaznaczone pola.', 'error');
+    return null;
+  }
+  return { win_one_in: win, match_weights: weights, daily_attempts: daily, bonus,
+    contest_deadline: $('#set-contest-deadline').value || '', facebook_url: url };
+}
+
+/** Lista zmienionych wartości do okna potwierdzenia. */
+function oddsChanges(cur, next) {
+  const out = [];
+  if (cur.win_one_in !== next.win_one_in) out.push('Szansa 10/10: 1/' + cur.win_one_in + ' → 1/' + next.win_one_in);
+  if (cur.match_weights.join() !== next.match_weights.join()) out.push('Rozkład 0-9: zmieniony (' + next.match_weights.join(' / ') + ')');
+  if (cur.daily_attempts !== next.daily_attempts) out.push('Limit prób: ' + cur.daily_attempts + ' → ' + next.daily_attempts);
+  for (const [k, l] of BONUS) if (cur.bonus[k] !== next.bonus[k]) out.push('Dodatkowe próby, ' + l.toLowerCase() + ': ' + cur.bonus[k] + ' → ' + next.bonus[k]);
+  const dl = deadlineOf(cur.contest_deadline);
+  if (dl !== next.contest_deadline) out.push('Koniec zgłoszeń do konkursu: ' + (dl || 'domyślny') + ' → ' + (next.contest_deadline || 'domyślny'));
+  if ((cur.facebook_url || '') !== next.facebook_url) out.push('Link do Facebooka: ' + (cur.facebook_url || 'brak') + ' → ' + (next.facebook_url || 'brak'));
+  return out;
+}
+
+let pendingOdds = null;
+const oddsSave = $('#odds-save');
+const oddsSaveKids = [...oddsSave.childNodes]; // ikona i tekst do przywrócenia po zapisie
+
+buildOddsForm();
+$('#odds-form').addEventListener('input', updateOddsPreview);
+$('#odds-form').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  setMessage(msg, '');
+  if (!gameSettings) { loadGameSettings(); return; }
+  const data = readOddsForm();
+  if (!data) return;
+  const changes = oddsChanges(gameSettings, data);
+  if (!changes.length) { setMessage(msg, 'Brak zmian do zapisania.', 'info'); return; }
+  pendingOdds = data;
+  $('#odds-changes').replaceChildren(...changes.map((c) => h('li', {}, c)));
+  $('#odds-dialog').showModal();
+});
+$('#odds-cancel').addEventListener('click', () => $('#odds-dialog').close());
+$('#odds-confirm').addEventListener('click', async () => {
+  $('#odds-dialog').close();
+  const data = pendingOdds;
+  if (!data) return;
+  oddsSave.disabled = true;
+  oddsSave.textContent = 'Zapisywanie…';
+  try {
+    await guard(async () => {
+      applyGameSettings(await api('PUT', '/api/admin/game-settings', data));
+      setMessage(msg, 'Szanse i próby zapisane.', 'ok');
+    });
+  } finally {
+    oddsSave.disabled = false;
+    oddsSave.replaceChildren(...oddsSaveKids);
+  }
+});
+$('#odds-defaults').addEventListener('click', () => {
+  if (!gameSettings || !gameSettings.defaults) return;
+  fillOddsForm(gameSettings.defaults, false);
+  setMessage(msg, 'Wpisano wartości domyślne. Zapisz, aby je zastosować.', 'info');
 });

@@ -1,14 +1,17 @@
-"""Panel admina gry: liczniki i genotypy stanowisk, linki ekranów i gry Prezentacji, trafienia i weryfikacja Tokenu Losu."""
+"""Panel admina gry: liczniki i genotypy stanowisk, linki ekranów i gry Prezentacji, trafienia i weryfikacja Tokenu Losu,
+parametry gry."""
 from __future__ import annotations
 
+import json
 import re
 import secrets
 import sqlite3
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 
-from ... import auth, config, db
-from .. import db as gra_db
+from ... import admin_settings, auth, config, db
+from .. import db as gra_db, settings as gra_settings
 
 router = APIRouter(prefix="/api/admin")
 
@@ -158,3 +161,71 @@ def unsubmit_token(token: str, _: dict = Depends(auth.require_admin), conn: sqli
                         (t,)).rowcount == 0:
             raise HTTPException(409, "Ten token nie jest oznaczony jako wykorzystany.")
     return {"ok": True, "token": t}
+
+
+# --- parametry gry (tylko admin) --------------------------------------------------
+class GameSettingsIn(BaseModel):
+    win_one_in: int
+    match_weights: list[int]
+    daily_attempts: int
+    bonus: dict[str, int]
+    contest_deadline: str | None = Field(..., max_length=40)
+    facebook_url: str = Field(..., max_length=300)
+
+
+def _check_int(value: int, lo: int, hi: int, label: str) -> None:
+    if not lo <= value <= hi:
+        raise HTTPException(422, f"{label}: liczba od {lo} do {hi}.")
+
+
+def _validate_game_params(body: GameSettingsIn) -> dict:
+    _check_int(body.win_one_in, 1, 1_000_000, "Szansa trafienia 10/10 (1 na N)")
+    if len(body.match_weights) != 10:
+        raise HTTPException(422, "Wagi zgodnych pozycji: potrzeba dokładnie 10 liczb (0–9 zgodnych).")
+    for k, w in enumerate(body.match_weights):
+        _check_int(w, 0, 100, f"Waga dla {k} zgodnych pozycji")
+    if sum(body.match_weights) != 100:
+        raise HTTPException(422, f"Wagi zgodnych pozycji muszą sumować się do 100 (teraz {sum(body.match_weights)}).")
+    _check_int(body.daily_attempts, 1, 100, "Próby na stanowisku na dobę")
+    keys = set(config.CATEGORY_BONUS)
+    if set(body.bonus) != keys:
+        raise HTTPException(422, "Dodatkowe próby: potrzeba dokładnie kategorii " + ", ".join(config.CATEGORY_BONUS) + ".")
+    for k, v in body.bonus.items():
+        _check_int(v, 0, 100, f"Dodatkowe próby za „{k}”")
+    return {"win_one_in": body.win_one_in, "match_weights": list(body.match_weights),
+            "daily_attempts": body.daily_attempts, "bonus": {k: body.bonus[k] for k in config.CATEGORY_BONUS}}
+
+
+def _game_settings_view(conn: sqlite3.Connection) -> dict:
+    rows = conn.execute("SELECT at, login, changes FROM game_settings_history ORDER BY id DESC LIMIT 20").fetchall()
+    return {**gra_settings.params(conn),
+            "contest_deadline": admin_settings.contest_deadline_view(conn),
+            "facebook_url": db.get_setting(conn, "facebook_url"),
+            "defaults": gra_settings.defaults(),
+            "history": [{"at": r["at"], "login": r["login"], "changes": json.loads(r["changes"])} for r in rows]}
+
+
+@router.get("/game-settings")
+def get_game_settings(_: dict = Depends(auth.require_admin), conn: sqlite3.Connection = Depends(db.get_db)):
+    return _game_settings_view(conn)
+
+
+@router.put("/game-settings")
+def put_game_settings(body: GameSettingsIn, staff: dict = Depends(auth.require_admin),
+                      conn: sqlite3.Connection = Depends(db.get_db)):
+    """Zapis parametrów gry, terminu konkursu i linku do Facebooka; każda zmiana trafia do historii (kto, kiedy, co)."""
+    new = _validate_game_params(body)
+    new["contest_deadline"] = admin_settings.normalize_deadline(body.contest_deadline, admin_settings.CONTEST_DEADLINE_LABEL)
+    new["facebook_url"] = admin_settings.normalize_facebook_url(body.facebook_url)
+    with db.tx(conn):
+        # Historia porównuje wartości obowiązujące; termin konkursu jako zapisane nadpisanie („” = domyślny).
+        old = {**gra_settings.params(conn), "contest_deadline": db.get_setting(conn, "contest_deadline"),
+               "facebook_url": db.get_setting(conn, "facebook_url")}
+        changes = {k: [old[k], v] for k, v in new.items() if old[k] != v}
+        gra_settings.save(conn, new)
+        db.set_setting(conn, "contest_deadline", new["contest_deadline"])
+        db.set_setting(conn, "facebook_url", new["facebook_url"])
+        if changes:
+            conn.execute("INSERT INTO game_settings_history(at,login,changes) VALUES(?,?,?)",
+                         (config.now_iso(), staff["login"], json.dumps(changes, ensure_ascii=False)))
+    return _game_settings_view(conn)

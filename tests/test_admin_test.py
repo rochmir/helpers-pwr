@@ -76,7 +76,7 @@ def test_arm_win_requires_session(admin):
 def test_arm_win_wins_even_after_has_won(admin, booth, monkeypatch):
     from app.gra import logic as game
     new_session(admin, booth)
-    monkeypatch.setattr(game, "is_win", lambda rng=None: False)
+    monkeypatch.setattr(game, "is_win", lambda *a, **k: False)
     conn = db.connect()
     conn.execute("UPDATE game_sessions SET has_won=1")
     conn.close()
@@ -95,7 +95,7 @@ def test_arm_win_wins_even_after_has_won(admin, booth, monkeypatch):
 
 def test_arm_not_consumed_when_limit_reached(admin, booth, monkeypatch):
     from app.gra import logic as game
-    monkeypatch.setattr(game, "is_win", lambda rng=None: False)
+    monkeypatch.setattr(game, "is_win", lambda *a, **k: False)
     new_session(admin, booth)
     for _ in range(5):
         admin.post("/api/game/roll", json={"booth_id": booth})
@@ -106,7 +106,7 @@ def test_arm_not_consumed_when_limit_reached(admin, booth, monkeypatch):
 
 def test_reset_my_game(admin, booth, monkeypatch):
     from app.gra import logic as game
-    monkeypatch.setattr(game, "is_win", lambda rng=None: True)
+    monkeypatch.setattr(game, "is_win", lambda *a, **k: True)
     new_session(admin, booth)
     assert admin.post("/api/game/roll", json={"booth_id": booth}).json()["has_won"] is True
     me = admin.get("/api/game/me").json()
@@ -150,7 +150,7 @@ def test_fake_registrations_without_booths_409(admin):
 # --- wipe -----------------------------------------------------------------------
 def test_wipe(admin, booth, client, monkeypatch):
     from app.gra import logic as game
-    monkeypatch.setattr(game, "is_win", lambda rng=None: True)
+    monkeypatch.setattr(game, "is_win", lambda *a, **k: True)
     new_session(admin, booth)
     admin.post("/api/game/roll", json={"booth_id": booth})
     assert vote(client, booth).status_code == 200
