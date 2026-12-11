@@ -16,6 +16,15 @@ import pytest
 from fastapi.testclient import TestClient
 
 
+@pytest.fixture(autouse=True)
+def _zegar_przed_terminem(monkeypatch):
+    """Domyślne terminy akcji są w grudniu 2026; bez tego testy padałyby po nich (zegar systemowy)."""
+    from datetime import datetime, timezone
+    from app import config
+    t0 = datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr(config, "now", lambda: t0)
+
+
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     """Świeża baza na każdy test."""
