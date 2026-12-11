@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "app/**"
+      - "tests/**"
       - "Dockerfile"
       - "requirements.txt"
       - ".dockerignore"
