@@ -11,6 +11,7 @@ Reguły wynikają z dwóch regulaminów (do wglądu na `/dokumenty`). Adres doce
 **Zapisujemy:**
 - stoiska (id, nazwa, budynek, terminy, aktualny genotyp, liczniki), konta personelu: **adresy e-mail wolontariuszy** (z listy wklejonej przez admina) i loginy administratorów, hash hasła, ranga, data ostatniego logowania; infopack (tekst i zdjęcia w `DATA_DIR/infopack`),
 - sesje symulatora (losowy identyfikator, liczba prób na dzień, flaga „wygrał”, czas zgody, token i wzór własnego trafienia do odtworzenia certyfikatu),
+- dziennik prób symulatora `game_events` (czas UTC, stoisko, wynik 0-10, flaga testu) do statystyk godzinowych. **Bez sesji, IP i urządzenia**: nie da się go powiązać z graczem,
 - trafienia 10/10 (Token Losu `HG-XXXX-XXXX`): token, znacznik czasu, wzór, stoisko, numer porządkowy i czas oznaczenia jako wykorzystany. Bez powiązania z sesją (`wins.session_id` jest NULL),
 - sesje symulatora (losowy identyfikator w ciasteczku `hp_game`, liczba prób na dzień i stanowisko w `booth_plays`, flaga „wygrał”, czas zgody, dodatkowe próby,
   flaga „wysłał zgłoszenie” `cup_voted`, tymczasowy claim kodu QR na 10 minut, data odebrania bonusu „post”, token i wzór własnego trafienia do odtworzenia certyfikatu),
@@ -88,6 +89,22 @@ usunięcie: 409), nie ma go w publicznych wykazach, a gra działa na nim bez ogr
 
 **Stały link do gry** (`/graj?stoisko=zajecia&k=…`, przycisk w wierszu Prezentacji, z pobraniem QR w SVG) prowadzi prosto do symulatora, bez kodu zmienianego co minutę.
 Wygenerowanie nowego unieważnia poprzedni. Limit 5 prób na dobę zostaje.
+
+## Eksport statystyk symulatora (CSV)
+
+`GET /api/admin/export-csv?set=gra` (koordynator lub admin; UTF-8 z BOM jak inne eksporty; pobranie w panelu `/login`, sekcja „Statystyki”, przyciski „CSV: symulator HLA” i „CSV: symulator wg godzin”).
+Po wdrożeniu zalogowany koordynator/admin pobiera plik przeglądarką z `https://helpers-pwr.rupary.pl/api/admin/export-csv?set=gra` (godziny: `?set=gra-godziny`). Zestawy obejmują całą akcję (filtry dat i stoisk są ignorowane).
+
+`set=gra`: kolumny `section,key,subkey,metric,value`, sekcje: `uczestnicy`, `wynik_best` (0-10), `proby`, `trafienia_10`, `dzien`, `godzina` (godzina lokalna Europe/Warsaw), `wynik_proby_dziennik`, `stoisko`, `stoisko_dzien`, `definicja` (opis każdej metryki w samym pliku).
+`set=gra-godziny`: `date,hour,new_sessions,stats_registrations,wins_10,attempts_logged`, wiersz na (data, godzina) z aktywnością.
+
+Definicje i ograniczenia:
+- **Unikalni uczestnicy** = liczba sesji (`game_sessions`, ciasteczko `hp_game`). To górna granica osób (drugi telefon lub wyczyszczone ciasteczka = nowa sesja); zawiera sesje testowe admina. Unikalni gracze danego dnia = wiersze `game_attempts` z tej doby.
+- **Zgłoszeni do statystyk** = sesje z `cup_voted=1` (kod QR wolontariusza nowy / zarejestrowany / faktyczny zeskanowany i zgłoszenie wysłane, bonus +10/+20). **Tylko zagrali** = zagrali (mają wiersz w `game_attempts`) minus zgłoszeni, którzy zagrali. Rozdzielenie jest **przybliżone**: ta sama osoba zgłoszona na jednym telefonie, a grająca na drugim, liczy się jako „tylko zagrała”; sesja z bonusem „post” (`post_bonus_date`, osobna metryka `bonus_post`) nie jest zgłoszeniem. Dokładniejsza liczba zgłoszeń jest w `donors_stats` (sekcja `uczestnicy`, metryka `zgloszenia_donors_stats` wg kategorii), obejmuje też wpisy ręczne i z zakończenia dnia bez sesji.
+- **Wynik best** = maksimum `game_attempts.best` sesji po wszystkich dobach; 10 = trafienie 10/10. Trafienia 10/10 = `wins` bez `is_test`.
+- **Użycia bonusów** = próby razem (`game_attempts.attempts`) minus próby z puli stoiska (`booth_plays.attempts`), liczone na dobę (minimum 0). Pole `bonus_attempts` to tylko aktualne saldo (`bonus_saldo_niewykorzystane`). Podział bonusów na kategorie nie jest przechowywany.
+- **Godziny**: dane historyczne mają tylko `game_sessions.created_at` (pierwsze wejście sesji), `wins.won_at` i `donors_stats.created_at`; godziny samych prób wcześniej nie były zapisywane (próby mają tylko dobę). Od wdrożenia tabela `game_events` zapisuje każdą próbę (`proby_dziennik`; początek w metryce `dziennik_od`), więc rozkład godzinowy prób jest kompletny dopiero od tej chwili. Wpisy z zakończenia dnia (`closure`) są pominięte w godzinach.
+- Migracja jest addytywna: `CREATE TABLE IF NOT EXISTS game_events` przy starcie, bez zmian i usunięć istniejących danych; narzędzia testowe „wipe” czyszczą też `game_events`.
 
 ## Konkurs i Token Losu
 

@@ -64,6 +64,11 @@ CREATE INDEX IF NOT EXISTS idx_cup_qr_issuer ON cup_qr_codes(issued_by, booth_id
 CREATE TABLE IF NOT EXISTS day_closures(
   booth_id TEXT NOT NULL, date TEXT NOT NULL, reported INTEGER NOT NULL, submitted_by TEXT NULL, submitted_at TEXT NOT NULL,
   approved_at TEXT NULL, added INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(booth_id, date));
+-- Dziennik prób symulatora do statystyk godzinowych: czas, stoisko i wynik (0-10). Celowo BEZ sesji, IP i urządzenia.
+CREATE TABLE IF NOT EXISTS game_events(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, booth_id TEXT NOT NULL, score INTEGER NOT NULL,
+  is_test INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS idx_game_events_ts ON game_events(ts);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 -- historia zmian parametrów gry z panelu admina; changes = JSON {pole: [stara, nowa]}
 CREATE TABLE IF NOT EXISTS game_settings_history(id INTEGER PRIMARY KEY, at TEXT NOT NULL, login TEXT NOT NULL, changes TEXT NOT NULL);

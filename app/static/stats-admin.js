@@ -154,7 +154,8 @@ export async function initStats() {
     h('h3', {}, 'Stoiska'), st.boothBox,
     h('h3', {}, 'Wykresy'), st.tabs, st.charts,
     h('h3', {}, 'Eksport i grafika'),
-    h('div', { class: 'st-actions' }, csv('punkty', 'CSV: punkty'), csv('stoiska', 'CSV: stoiska'), csv('zestawienie', 'CSV: zestawienie')),
+    h('div', { class: 'st-actions' }, csv('punkty', 'CSV: punkty'), csv('stoiska', 'CSV: stoiska'), csv('zestawienie', 'CSV: zestawienie'),
+      csv('gra', 'CSV: symulator HLA'), csv('gra-godziny', 'CSV: symulator wg godzin')),
     h('div', { class: 'st-actions' }, h('label', { for: 'st-format' }, 'Format grafiki'), fmt, gbtn), st.gmsg, st.out);
   root.append(
     h('p', { class: 'hint' }, 'Stoiska (bez wyboru = wszystkie):'), st.chips,

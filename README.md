@@ -107,6 +107,7 @@ Aplikacja zbiera tylko dane statystyczne, nie dane osobowe dawców.
 
 - Zgłoszenie do statystyk to wydział, kategoria, status, stoisko i czas. Nie ma w nim imienia, nazwiska, adresu e-mail ani numeru telefonu.
 - Zgłoszenia nie są powiązane z sesją gracza ani z urządzeniem.
+- Statystyki godzinowe symulatora (`game_events`: czas, stoisko, wynik) nie zawierają sesji, IP ani urządzenia. Eksport CSV (`set=gra`, `set=gra-godziny`) jest w panelu Statystyki, opis w dokumentacji technicznej.
 - Serwer nie zapisuje adresów IP i nie stosuje odcisku urządzenia (fingerprintingu). Limit prób w symulatorze opiera się
   wyłącznie na losowym identyfikatorze w ciasteczku.
 - Certyfikaty z imieniem lub ksywką rysuje przeglądarka na telefonie gracza; te dane nie trafiają na serwer.

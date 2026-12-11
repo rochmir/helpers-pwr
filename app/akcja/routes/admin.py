@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from ... import admin_settings, auth, config, db
-from ...gra import db as gra_db
+from ...gra import db as gra_db, export as gra_export
 from .. import db as akcja_db
 from . import stats
 
@@ -461,7 +461,13 @@ def _csv(rows: list[list], header: list[str], filename: str) -> Response:
 def export_csv(set: str = "punkty", date_from: str | None = None, date_to: str | None = None, booths: str = "", _: dict = Depends(auth.require_coordinator), conn: sqlite3.Connection = Depends(db.get_db)):
     """``punkty``: zgłoszenia do statystyk (id, wydział, kategoria, status, stoisko, data i godzina UTC). ``stoiska``:
     liczba zgłoszeń wg stoiska, kategorii i doby. ``zestawienie``: liczba zgłoszeń wg wydziału, kategorii i statusu
-    (długi format; nieznany kod statusu = sam kod)."""
+    (długi format; nieznany kod statusu = sam kod). ``gra``: statystyki symulatora HLA (uczestnicy, wyniki, doby, godziny,
+    stoiska, bonusy, definicje); ``gra-godziny``: aktywność na (data, godzina Europe/Warsaw). Oba zestawy obejmują całą akcję
+    (bez filtrów dat i stoisk)."""
+    if set == "gra":
+        return _csv(gra_export.game_rows(conn), gra_export.HEADER, "gra-statystyki.csv")
+    if set == "gra-godziny":
+        return _csv(gra_export.hours_rows(conn), gra_export.HOURS_HEADER, "gra-godziny.csv")
     where, args, _ids = stats.donor_filter(date_from, date_to, booths)
     if set == "zestawienie":
         names = {f["code"]: f["name"] for f in akcja_db.get_dictionary(conn)["faculties"]}

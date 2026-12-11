@@ -206,6 +206,9 @@ def _roll(conn: sqlite3.Connection, sid: str, booth_id: str) -> dict:
             win = False
         best = max(prev_best, matches)
         conn.execute("UPDATE game_attempts SET best=? WHERE session_id=? AND date=?", (best, sid, today))
+        # Anonimowy dziennik do statystyk godzinowych (bez sesji); nie wpływa na limity ani przebieg gry.
+        conn.execute("INSERT INTO game_events(ts,booth_id,score,is_test) VALUES(?,?,?,?)",
+                     (config.now_iso(), booth["id"], matches, int(armed)))
     return {"matches": matches, "win": win, "player_genotype": player, "booth_genotype": old,
             "attempts_left": pool + bonus, "booth_left": pool, "bonus_attempts": bonus, "has_won": has_won, "best_today": best,
             **won}
